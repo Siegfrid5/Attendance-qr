@@ -2,7 +2,8 @@
 
 A modular, role-based web framework. Clone it, swap the parts, ship it.
 
-This checkout includes a private multi-day QR feeding app. Follow the [feeding program setup and field rehearsal](docs/FEEDING-PROGRAM.md).
+This checkout includes a private multi-day QR feeding app. Start with the
+[feeding program guide for a new development machine](docs/FEEDING-PROGRAM.md#continue-development-on-another-device).
 
 **New developer or coding agent?** Start with [the developer starting guide](docs/START-HERE.md)
 for the role hierarchy, module relationships, MVC responsibilities and first-feature workflow.

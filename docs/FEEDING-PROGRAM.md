@@ -5,60 +5,110 @@ register participants, and download labels. The **Accounts** list contains only 
 Officers prepare the browser on their assigned phone, then use **New QR scan** and
 **Confirm food given** at the station. Each printed identity works for every meal.
 
-## Set up a private installation
+## Continue development on another device
 
-Use a dedicated PostgreSQL database and separate owner and runtime credentials. Follow the
-repository’s [database provisioning](DATABASE.md) and [headless Overwatch procedure](OVERWATCH-DEPLOYMENT.md).
-From the repository directory, install dependencies and run the owner commands using
-the private direct database URL.
+Install Git, Bun 1.3.14 or newer, and Node 22.20.0 or newer within Node 22.x.
 
 ```sh
+git clone https://github.com/Siegfrid5/Attendance-qr.git
+cd Attendance-qr
 bun install --frozen-lockfile
-bun run db:admin probe
-bun run db:migrate
-bun run db:admin provision-runtime
-bun run db:admin check
-bun run overwatch inspect
+bun run typecheck
 ```
 
-For an existing reviewed runtime role, run `bun run db:admin grant-runtime`.
-Preview `bun run overwatch mode --installation=INSTALLATION_UUID --epoch=CURRENT_EPOCH --mode=headless`
-and apply the same command with `--apply --confirm=PREVIEW_TOKEN`. Supply the first admin’s
-username and password privately through `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD`.
-Preview `bun run overwatch bootstrap-admin` and apply with its own confirmation. Remove
-bootstrap inputs after use.
+Start feature changes in `modules/feeding/`. Database definitions and migration history live
+in `db/schema/` and `db/migrations/`. Follow the private setup below to run a fresh local copy.
+To continue with existing records, use the same private database or restore a backup.
+Bring the installation's existing feeding keys and private storage when moving its data.
 
-Set these private runtime inputs in addition to the restricted `DATABASE_URL`,
-`SESSION_SECRET`, and exact `APP_ORIGIN`.
+## Set up a private installation
+
+Use PostgreSQL 17 with separate owner and runtime logins. For disposable development,
+`docker compose up -d --wait` starts the repository's test database at `127.0.0.1:5433`.
+The database name, owner login, and throwaway password are in
+[docker-compose.yml](../docker-compose.yml). For persistent development or deployment,
+follow [database provisioning](DATABASE.md).
+
+Create an ignored `.env.owner` file in the repo directory with these settings.
 
 | Setting | Value |
 | --- | --- |
+| `DATABASE_URL_DIRECT` | Direct connection URL for the database owner |
+| `DATABASE_RUNTIME_PASSWORD` | Private password with 24–256 printable ASCII characters and no spaces |
+| `OVERWATCH_OWNER_SECRET` | Independent random 32-byte secret encoded as base64url |
+| `ADMIN_BOOTSTRAP_USERNAME` | First admin username you choose privately |
+| `ADMIN_BOOTSTRAP_PASSWORD` | First admin password you choose privately, at least 12 characters |
+
+```sh
+bun --no-env-file --env-file=.env.owner run db:admin probe
+bun --no-env-file --env-file=.env.owner run db:migrate
+bun --no-env-file --env-file=.env.owner run db:admin provision-runtime
+bun --no-env-file --env-file=.env.owner run db:admin check
+bun --no-env-file --env-file=.env.owner run overwatch inspect
+```
+
+Use `db:admin grant-runtime` for an existing reviewed runtime login. For a new database,
+copy `installationId` and `authorityEpoch` from the inspection into the mode command.
+
+```sh
+bun --no-env-file --env-file=.env.owner run overwatch mode --installation=INSTALLATION_UUID --epoch=CURRENT_EPOCH --mode=headless
+```
+
+Review the preview and repeat the command with `--apply --confirm=PREVIEW_TOKEN`.
+After the database is in headless mode, preview the first admin.
+
+```sh
+bun --no-env-file --env-file=.env.owner run overwatch bootstrap-admin
+```
+
+Repeat the bootstrap command with `--apply --confirm=PREVIEW_TOKEN` from its own preview.
+Remove the first-admin inputs from `.env.owner` after it succeeds.
+
+See the [owner mode procedure](OVERWATCH-DEPLOYMENT.md#owner-preview-and-apply) for review
+and recovery details.
+
+Create an ignored `.env` file with these runtime settings.
+
+| Setting | Value for local development |
+| --- | --- |
+| `DATABASE_URL` | Restricted `dovetail_runtime` connection with its private password |
+| `SESSION_SECRET` | Independent random 32-byte secret encoded as base64url |
+| `APP_ORIGIN` | `http://localhost:3000` |
+| `NODE_ENV` | `development` |
+| `DEV_INSECURE_LOCALHOST` | `true` |
+| `DOVETAIL_STORAGE_ADAPTER` | `local` |
+| `DOVETAIL_STORAGE_ROOT` | Absolute path to a private directory, for example inside `.local/` |
 | `DOVETAIL_SITE_PROFILE` | `feeding` |
 | `DOVETAIL_OVERWATCH_MODE` | `headless` |
 | `DOVETAIL_RUNTIME_DUTY` | `site` |
 | `FEEDING_SIGNING_KEY` | Private P-256 signing key in PKCS#8 PEM format |
 | `FEEDING_QUEUE_KEY` | Private RSA key in PKCS#8 PEM format, at least 2,048 bits |
 
-Use independently generated keys, for example `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256`
-and `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. Send their output directly
-to a private file or secret manager. Values can contain real line breaks or escaped `\n`.
+Generate keys for a new installation in the ignored `.local/` directory.
+
+```sh
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out .local/feeding-signing.pem
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .local/feeding-queue.pem
+```
+
+Copy the private PEM contents into the corresponding runtime values using quoted
+multiline values or escaped `\n`. Keep the key files private.
 Back up the queue key alongside the database. Replacing the queue or signing key requires
 synchronizing prepared phones and reconciling held receipts first.
 
-Keep owner credentials, IT factors, and bootstrap inputs off the serving deployment. Use
-private Supabase Storage for Vercel or the repository’s private-disk configuration for native
-Bun. Run `bun run modules:sync` with the feeding profile and runtime credentials, then build
-and start the site.
+Keep owner credentials, bootstrap settings, and IT factors in the owner environment.
+For Vercel, configure private Supabase Storage and the exact HTTPS origin using the
+[hosting procedure](HOSTING.md).
 
 ```sh
+bun run modules:sync
 bun run build
 bun run start
 ```
 
-For desktop development, `NODE_ENV=development` with `APP_ORIGIN=http://localhost:3000`
-and `DEV_INSECURE_LOCALHOST=true` permits the native build to run on localhost.
-Use the built site to exercise the service worker. Field phones require a reachable HTTPS
-origin. Stage each Vercel target using the repository’s [hosting procedure](HOSTING.md).
+Open `http://localhost:3000` and sign in with the admin you created. Rebuild after editing
+the frontend to update the service worker and offline assets. Field phones require a
+reachable HTTPS origin.
 
 ## Prepare the station
 
