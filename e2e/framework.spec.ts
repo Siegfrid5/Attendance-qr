@@ -30,7 +30,10 @@ test('failed logout preserves the session; successful logout removes private his
     await expect(page.locator('article.post')).toHaveCount(0);
     expect((await site.database.execute<{ count: number }>('SELECT count(*)::integer AS count FROM sessions WHERE account_uid=$1 AND revoked_at IS NULL', [MEMBER]))[0].count).toBe(0);
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'News', exact: true })).toBeVisible();
+    // Public browsing can resume with a guest session after logout.
+    await expect(page.getByRole('button', { name: 'Sign out everywhere', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0);
     await expect(page.getByText('Private previous content', { exact: true })).toHaveCount(0);
 });
 test('public news and guest capacity preserve sign-in without creating more identities', async ({ page, browser, site }) => {
