@@ -1,0 +1,15 @@
+# Optional database only. Run Dovetail natively; never mount host node_modules.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: dovetail-local-only # Throwaway local test credential; never production.
+      POSTGRES_DB: dovetail_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d dovetail_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

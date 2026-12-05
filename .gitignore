@@ -1,0 +1,33 @@
+# Keep secrets, installed dependencies, and local database state out of Git.
+node_modules/
+.env
+.env.*
+!.env.example
+.envrc
+.secrets/
+.pgpass
+*.pem
+*.key
+*.p12
+*.pfx
+coverage/
+.local/
+data/
+pgdata/
+postgres-data/
+diagnostics/
+*.log
+*.dump
+*.pgdump
+*.backup
+*.bak
+.DS_Store
+
+# Generated client and browser-test output.
+dist/
+test-results/
+playwright-report/
+
+# Reproducible deployment manifests and local provider state.
+.generated/
+.vercel/

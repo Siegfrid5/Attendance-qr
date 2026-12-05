@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowJs": false,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "resolveJsonModule": true,
+    "types": [
+      "bun",
+      "node",
+      "vite/client"
+    ],
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    ".local",
+    "dist",
+    "test-results",
+    "playwright-report"
+  ]
+}

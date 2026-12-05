@@ -1,0 +1,65 @@
+# CI always requires real Postgres, even though local tests may skip that tier.
+name: Dovetail tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: dovetail-ci-only # Throwaway CI service credential.
+          POSTGRES_DB: dovetail_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dovetail_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      CI: "true"
+      TEST_DATABASE_URL: postgres://postgres:dovetail-ci-only@localhost:5432/dovetail_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.20.0'
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+      - name: Require TypeScript source inventory
+        run: |
+          remaining_js="$(git ls-files -- '*.js')"
+          if [ -n "$remaining_js" ]; then
+            printf '%s\n' "Tracked JavaScript files remain:" "$remaining_js"
+            exit 1
+          fi
+      - name: Strict TypeScript contracts
+        run: bun run typecheck
+      - name: Production browser build
+        run: bun run build
+      - name: Overwatch API schema drift
+        run: bun run api:check
+      - name: Vercel staging, assets and Bun/Node hosting smoke (no deployment)
+        run: |
+          bun run stage:vercel bun
+          bun run stage:vercel node
+          bun run build:vercel
+          bun run hosting:check
+      - name: Unit tier (including required Node compatibility)
+        run: bun run test:unit
+      - name: Embedded Postgres tier
+        run: bun run test:embedded
+      - name: Real Postgres tier (required; no skips)
+        run: bun run test:db
+      - name: Install isolated Chromium
+        run: bunx playwright install --with-deps chromium
+      - name: Browser acceptance (required)
+        run: |
+          openssl version
+          bun run test:e2e
+      - name: Node native TypeScript import smoke check
+        run: node --input-type=module -e "await import('./adapters/database/postgres.adapter.ts'); await import('./core/uid/generator.ts'); await import('./core/session/session-manager.ts'); await import('./core/logging/session-bridge.ts'); await import('./core/auth/password.ts'); await import('./scripts/migrate.ts'); await import('./scripts/maintenance.ts'); await import('./core/modules/registry.ts'); await import('./core/posts/post.service.ts'); await import('./core/storage/uploads.ts'); await import('./adapters/storage/local.adapter.ts'); await import('./adapters/storage/supabase.adapter.ts'); await import('./scripts/storage-maintenance.ts'); await import('./core/auth/login.ts'); await import('./core/rate-limits/limiter.ts'); await import('./server/app.ts'); await import('./scripts/bootstrap.ts'); await import('./scripts/generate-module.ts'); await import('./server/start.ts'); await import('./scripts/preview-rehearsal.ts'); await import('./scripts/preview-rehearsal-browser.ts'); await import('./scripts/overwatch-mode.ts'); await import('./scripts/overwatch-api.ts')"

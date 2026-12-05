@@ -1,0 +1,1220 @@
+{
+  "config": {
+    "roles": {
+      "adminManagesAdmins": true,
+      "subsets": {
+        "board": {
+          "grants": {
+            "accounts": [
+              "view",
+              "create",
+              "update",
+              "delete"
+            ],
+            "news": [
+              "view",
+              "create",
+              "update",
+              "delete"
+            ]
+          }
+        }
+      }
+    },
+    "permissions": {
+      "grants": {
+        "admin": {
+          "accounts": [
+            "view",
+            "create",
+            "update",
+            "delete"
+          ],
+          "news": [
+            "view",
+            "create",
+            "update",
+            "delete"
+          ],
+          "private": [
+            "view"
+          ]
+        },
+        "member": {
+          "news": [
+            "view",
+            "create",
+            "update",
+            "delete"
+          ]
+        },
+        "view-only": {
+          "news": [
+            "view"
+          ]
+        }
+      },
+      "membersViewOtherMembers": true,
+      "modules": {}
+    }
+  },
+  "cases": [
+    {
+      "id": "IT override",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "private",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "private",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "owner"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_IT"
+      }
+    },
+    {
+      "id": "admin view",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "owner"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "admin create",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "create",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "admin update",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "update",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "owner"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "admin delete",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "delete",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "owner"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "member own view",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0003",
+          "visibility": "owner"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_OWNER"
+      }
+    },
+    {
+      "id": "member own update",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "update",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0003",
+          "visibility": "owner"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_OWNER"
+      }
+    },
+    {
+      "id": "member own delete",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "delete",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0003",
+          "visibility": "owner"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_OWNER"
+      }
+    },
+    {
+      "id": "member create",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "create",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "missing actor",
+      "input": {
+        "action": "view",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INVALID_ACTOR"
+      }
+    },
+    {
+      "id": "unknown role",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "root",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INVALID_ACTOR"
+      }
+    },
+    {
+      "id": "suspended",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "suspended",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INACTIVE_ACTOR"
+      }
+    },
+    {
+      "id": "deleted",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "deleted",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INACTIVE_ACTOR"
+      }
+    },
+    {
+      "id": "unknown action",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null
+        },
+        "action": "purge",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_UNKNOWN_ACTION"
+      }
+    },
+    {
+      "id": "module mismatch",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "other",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INVALID_RESOURCE"
+      }
+    },
+    {
+      "id": "missing mutation target",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "update",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INVALID_RESOURCE"
+      }
+    },
+    {
+      "id": "IT cannot delete IT",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null
+        },
+        "action": "delete",
+        "module": "accounts",
+        "resource": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null,
+          "kind": "account"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_PROTECTED_IT"
+      }
+    },
+    {
+      "id": "IT cannot demote IT",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null
+        },
+        "action": "update",
+        "module": "accounts",
+        "resource": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null,
+          "kind": "account"
+        },
+        "proposed": {
+          "role": "admin",
+          "status": "active"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_PROTECTED_IT"
+      }
+    },
+    {
+      "id": "IT cannot create IT",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null
+        },
+        "action": "create",
+        "module": "accounts",
+        "proposed": {
+          "role": "IT",
+          "status": "active"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_PROTECTED_IT"
+      }
+    },
+    {
+      "id": "admin cannot view IT",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "view",
+        "module": "accounts",
+        "resource": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active",
+          "subset": null,
+          "kind": "account"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_PROTECTED_IT"
+      }
+    },
+    {
+      "id": "revoked own read",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0003",
+          "visibility": "owner"
+        }
+      },
+      "config": {
+        "permissions": {
+          "grants": {}
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_MISSING_GRANT"
+      }
+    },
+    {
+      "id": "unknown subset",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "missing"
+        },
+        "action": "view",
+        "module": "news"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_MISSING_GRANT"
+      }
+    },
+    {
+      "id": "peer update",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "update",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_OWNERSHIP"
+      }
+    },
+    {
+      "id": "peer delete",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "delete",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_OWNERSHIP"
+      }
+    },
+    {
+      "id": "peer owner visibility",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "owner"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_VISIBILITY"
+      }
+    },
+    {
+      "id": "view-only members visibility",
+      "input": {
+        "actor": {
+          "uid": "004-2026-09-6000-0001",
+          "role": "view-only",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "members"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_VISIBILITY"
+      }
+    },
+    {
+      "id": "view-only module read",
+      "input": {
+        "actor": {
+          "uid": "004-2026-09-6000-0001",
+          "role": "view-only",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "view-only create",
+      "input": {
+        "actor": {
+          "uid": "004-2026-09-6000-0001",
+          "role": "view-only",
+          "status": "active",
+          "subset": null
+        },
+        "action": "create",
+        "module": "news"
+      },
+      "config": {
+        "permissions": {
+          "grants": {
+            "view-only": {
+              "news": [
+                "view",
+                "create",
+                "update",
+                "delete"
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_READ_ONLY"
+      }
+    },
+    {
+      "id": "view-only update",
+      "input": {
+        "actor": {
+          "uid": "004-2026-09-6000-0001",
+          "role": "view-only",
+          "status": "active",
+          "subset": null
+        },
+        "action": "update",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        }
+      },
+      "config": {
+        "permissions": {
+          "grants": {
+            "view-only": {
+              "news": [
+                "view",
+                "create",
+                "update",
+                "delete"
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_READ_ONLY"
+      }
+    },
+    {
+      "id": "view-only delete",
+      "input": {
+        "actor": {
+          "uid": "004-2026-09-6000-0001",
+          "role": "view-only",
+          "status": "active",
+          "subset": null
+        },
+        "action": "delete",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        }
+      },
+      "config": {
+        "permissions": {
+          "grants": {
+            "view-only": {
+              "news": [
+                "view",
+                "create",
+                "update",
+                "delete"
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_READ_ONLY"
+      }
+    },
+    {
+      "id": "missing creator",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_MEMBER_SCOPE"
+      }
+    },
+    {
+      "id": "creator current role overrides historical member prefix",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "admin"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_MEMBER_SCOPE"
+      }
+    },
+    {
+      "id": "member creator retains historical admin prefix",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "002-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "002-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "002-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "member cross-view",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "module cross-view off",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "config": {
+        "permissions": {
+          "modules": {
+            "news": {
+              "membersViewOtherMembers": false
+            }
+          }
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_MEMBER_SCOPE"
+      }
+    },
+    {
+      "id": "module overrides global",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "003-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "003-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "config": {
+        "permissions": {
+          "membersViewOtherMembers": false,
+          "modules": {
+            "news": {
+              "membersViewOtherMembers": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "letter prefix",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news",
+        "resource": {
+          "kind": "post",
+          "uid": "003-2026-09-0004::000001",
+          "module": "news",
+          "creatorUid": "MEM-2026-09-0004",
+          "visibility": "module"
+        },
+        "creator": {
+          "uid": "MEM-2026-09-0004",
+          "role": "member"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "member account scope",
+      "input": {
+        "actor": {
+          "uid": "003-2026-09-0003",
+          "role": "member",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "accounts"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_HIERARCHY"
+      }
+    },
+    {
+      "id": "peer switch off",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "update",
+        "module": "accounts",
+        "resource": {
+          "uid": "002-2026-09-0005",
+          "role": "admin",
+          "status": "active",
+          "subset": "board",
+          "kind": "account"
+        }
+      },
+      "config": {
+        "roles": {
+          "adminManagesAdmins": false
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_ADMIN_PEER_DISABLED"
+      }
+    },
+    {
+      "id": "peer exceeds actor",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "update",
+        "module": "accounts",
+        "resource": {
+          "uid": "002-2026-09-0005",
+          "role": "admin",
+          "status": "active",
+          "subset": null,
+          "kind": "account"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_DELEGATION"
+      }
+    },
+    {
+      "id": "proposed peer exceeds actor",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "create",
+        "module": "accounts",
+        "proposed": {
+          "role": "admin",
+          "subset": null
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_DELEGATION"
+      }
+    },
+    {
+      "id": "bounded peer",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "update",
+        "module": "accounts",
+        "resource": {
+          "uid": "002-2026-09-0005",
+          "role": "admin",
+          "status": "active",
+          "subset": "board",
+          "kind": "account"
+        },
+        "proposed": {
+          "role": "admin",
+          "subset": "board"
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "exact beats wildcard",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "news"
+      },
+      "config": {
+        "permissions": {
+          "grants": {
+            "admin": {
+              "*": [
+                "view"
+              ],
+              "news": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_MISSING_GRANT"
+      }
+    },
+    {
+      "id": "wildcard elsewhere",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": null
+        },
+        "action": "view",
+        "module": "elsewhere"
+      },
+      "config": {
+        "permissions": {
+          "grants": {
+            "admin": {
+              "*": [
+                "view"
+              ],
+              "news": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "reason": "ALLOW_GRANT"
+      }
+    },
+    {
+      "id": "subset restricts role",
+      "input": {
+        "actor": {
+          "uid": "002-2026-09-0002",
+          "role": "admin",
+          "status": "active",
+          "subset": "board"
+        },
+        "action": "view",
+        "module": "private"
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_MISSING_GRANT"
+      }
+    },
+    {
+      "id": "null input fails closed",
+      "input": null,
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INVALID_ACTOR"
+      }
+    },
+    {
+      "id": "false resource fails closed",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active"
+        },
+        "action": "view",
+        "module": "news",
+        "resource": false
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INVALID_RESOURCE"
+      }
+    },
+    {
+      "id": "IT malformed proposed role",
+      "input": {
+        "actor": {
+          "uid": "001-2026-09-0001",
+          "role": "IT",
+          "status": "active"
+        },
+        "action": "create",
+        "module": "accounts",
+        "proposed": {
+          "role": "root"
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "reason": "DENY_INVALID_RESOURCE"
+      }
+    }
+  ]
+}

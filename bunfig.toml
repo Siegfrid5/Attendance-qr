@@ -1,0 +1,6 @@
+# Bun test configuration; discovery excludes node_modules automatically.
+[test]
+root = "./tests"
+
+[install]
+exact = true

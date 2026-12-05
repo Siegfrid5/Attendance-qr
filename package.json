@@ -1,0 +1,81 @@
+{
+  "name": "dovetail",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "bun": ">=1.3.14",
+    "node": ">=22.20.0 <23"
+  },
+  "scripts": {
+    "test": "bun test",
+    "test:unit": "bun test tests/unit",
+    "test:embedded": "bun test tests/embedded",
+    "test:db": "bun scripts/test-db.ts",
+    "db:generate": "bunx --no-install drizzle-kit generate",
+    "db:migrate": "bun scripts/migrate.ts",
+    "maintenance": "bun scripts/maintenance.ts",
+    "typecheck": "bun run modules:manifest && tsc --noEmit",
+    "db:admin": "bun scripts/database-admin.ts",
+    "overwatch": "bun scripts/overwatch-mode.ts",
+    "api:generate": "bun scripts/overwatch-api.ts",
+    "api:check": "bun scripts/overwatch-api.ts --check",
+    "storage:maintenance": "bun scripts/storage-maintenance.ts",
+    "verify:storage": "bun scripts/verify-storage.ts",
+    "dev": "bun scripts/dev.ts",
+    "dev:server": "bun --watch server/start.ts",
+    "dev:client": "bun node_modules/vite/bin/vite.js --config client/vite.config.ts",
+    "build": "bun node_modules/vite/bin/vite.js build --config client/vite.config.ts",
+    "start": "bun server/start.ts",
+    "bootstrap": "bun scripts/bootstrap.ts",
+    "modules:sync": "bun scripts/sync-modules.ts",
+    "generate-module": "bun scripts/generate-module.ts",
+    "test:e2e": "playwright test",
+    "verify:phase5": "bun scripts/verify-phase5.ts",
+    "modules:manifest": "bun scripts/module-manifest.ts",
+    "build:vercel": "bun scripts/build-vercel.ts",
+    "reset-it": "bun scripts/reset-it.ts",
+    "rotate-it-secret": "bun scripts/rotate-it-secret.ts",
+    "transfer-it": "bun scripts/transfer-it.ts",
+    "seed:demo": "bun scripts/seed-demo.ts",
+    "hosting:check": "bun scripts/check-hosting.ts",
+    "preview:acceptance": "bun scripts/preview-acceptance.ts",
+    "stage:vercel": "bun scripts/stage-vercel.ts",
+    "preview:rehearsal": "bun scripts/preview-rehearsal.ts"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans": "5.3.0",
+    "@pdf-lib/fontkit": "1.1.1",
+    "@zxing/library": "0.21.3",
+    "drizzle-orm": "0.45.4",
+    "file-type": "22.1.1",
+    "hono": "4.13.16",
+    "jose": "6.2.15",
+    "jsqr": "1.4.0",
+    "otpauth": "9.5.2",
+    "pdf-lib": "1.17.1",
+    "postgres": "3.4.9",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router": "7.18.5",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
+    "@playwright/test": "1.64.1",
+    "@types/bun": "1.3.14",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "drizzle-kit": "0.31.11",
+    "typescript": "5.9.3",
+    "vite": "8.3.4"
+  },
+  "overrides": {
+    "esbuild": "0.28.2"
+  },
+  "optionalDependencies": {
+    "@node-rs/argon2": "2.2.2"
+  }
+}

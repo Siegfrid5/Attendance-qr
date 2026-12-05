@@ -1,0 +1,2 @@
+ALTER TABLE "sessions" ADD COLUMN "maximum_idle_ms" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_idle_history" CHECK ("sessions"."maximum_idle_ms" >= 0);
