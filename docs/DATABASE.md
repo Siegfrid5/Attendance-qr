@@ -588,6 +588,11 @@ record the plaintext password. The verifier is sensitive too; neither it nor the
 printed, placed in arguments, committed or written into recovery receipts. Application passwords
 continue to use the unchanged Argon2 wrapper. Configure the new restricted pooler URL privately.
 
+For Neon, use `provision-neon-runtime` on a new installation. Neon requires a plaintext
+initial password at role creation. This command generates a one-time value inside Postgres
+and applies the same grants and authority checks. Use Neon's password reset to issue the
+serving credential before connecting the app. [Feeding app setup](FEEDING-PROGRAM.md#neon-and-vercel).
+
 Every created fixture role receives persistent administrator control in its creation transaction:
 CREATEROLE, ADMIN TRUE, SET TRUE, INHERIT FALSE. Effective grants are checked across provider
 membership rows, preserving provider-issued ADMIN authority. Both runtime and privilege fixture

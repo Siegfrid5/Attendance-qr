@@ -9,6 +9,7 @@ export function feedingRegistry(registry: ModuleRegistry): ModuleRegistry {
 export function feedingConfig(config: DovetailConfig): DovetailConfig {
     return {
         ...config,
+        adapters: { ...config.adapters, database: 'postgres', storage: 'none' },
         roles: { ...config.roles, adminManagesAdmins: true },
         permissions: {
             ...config.permissions,

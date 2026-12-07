@@ -6,6 +6,7 @@ import type { PreviewAccount } from './preview-acceptance.ts';
 import type { PrivatePreview, RehearsalReceipt } from './preview-rehearsal-state.ts';
 import { requireCondition, privateCredentials } from './preview-rehearsal-state.ts';
 import { TOTP, Secret } from '../core/lib/totp.ts';
+import vercelConfig from '../vercel.json' with { type: 'json' };
 export type HostingTarget = 'bun' | 'node';
 interface Project {
     id: string;
@@ -48,7 +49,7 @@ export class VercelInspection {
     deployment(value: string, projectId: string) {
         requireCondition(/^(?:dpl_[A-Za-z0-9]+|[a-z0-9-]+\.vercel\.app)$/.test(value), 'Expected a deployment ID or verified Vercel hostname');
         const d = this.api<Deployment>('/v13/deployments/' + value);
-        requireCondition(d.projectId === projectId && d.readyState === 'READY' && d.target === 'production' && d.regions?.includes('syd1') && /^[a-z0-9-]+\.vercel\.app$/.test(d.url), 'Deployment project/state/region differs');
+        requireCondition(d.projectId === projectId && d.readyState === 'READY' && d.target === 'production' && d.regions?.includes(vercelConfig.regions[0]) && /^[a-z0-9-]+\.vercel\.app$/.test(d.url), 'Deployment project/state/region differs');
         return d;
     }
     inspect(target: HostingTarget, project: RehearsalReceipt['projects'][HostingTarget], id?: string) {

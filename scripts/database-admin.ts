@@ -125,8 +125,8 @@ function scramKeys(password: string,salt: Uint8Array,iterations: number): {store
   const client=createHmac('sha256',key).update('Client Key').digest();
   return {stored:createHash('sha256').update(client).digest('base64'),server:createHmac('sha256',key).update('Server Key').digest('base64')};
 }
-export async function provisionRuntime(database: Database,password: string): Promise<ProvisioningResult> {
-  if(!/^[\x21-\x7e]{24,256}$/.test(password))throw new ConfigurationError('Runtime password must contain 24-256 printable ASCII characters without spaces');
+export async function provisionRuntime(database: Database,credential: string | { provider: 'neon' }): Promise<ProvisioningResult> {
+  if(typeof credential==='string'&&!/^[\x21-\x7e]{24,256}$/.test(credential))throw new ConfigurationError('Runtime password must contain 24-256 printable ASCII characters without spaces');
   return database.transaction(async tx=>{
     const [{administrator,schema}]=await tx.execute<{administrator: string;schema: string}>('SELECT current_user AS administrator,current_schema() AS schema');
     if((await tx.execute("SELECT 1 FROM pg_roles WHERE rolname='dovetail_runtime'")).length)
@@ -136,7 +136,14 @@ export async function provisionRuntime(database: Database,password: string): Pro
       if(dovetailObjects.tables.includes(row.name)&&row.owner!==identity.administratorOid)
         throw new ConfigurationError('Runtime provisioning requires the Dovetail table owner');
     }
-    await tx.execute("CREATE ROLE dovetail_runtime LOGIN PASSWORD '"+scramVerifier(password)+"' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
+    const createRole = 'CREATE ROLE dovetail_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD ';
+    if (typeof credential === 'string') {
+      await tx.execute(createRole + "'" + scramVerifier(credential) + "'");
+    } else {
+      // Neon requires an initial password to manage the role. Generate it inside the database,
+      // then have the operator obtain the serving credential through Neon's password reset API.
+      await tx.execute(`DO $$ BEGIN EXECUTE format('${createRole}%L', gen_random_uuid()::text || gen_random_uuid()::text); END $$`);
+    }
     const [{admin}]=await tx.execute<{admin: boolean}>("SELECT COALESCE(bool_or(admin_option),false) AS admin FROM pg_auth_members WHERE roleid='dovetail_runtime'::regrole AND member=current_user::regrole");
     await tx.execute('GRANT dovetail_runtime TO '+quoteIdentifier(administrator)+(admin?' WITH INHERIT FALSE, SET TRUE':' WITH ADMIN TRUE, INHERIT FALSE, SET TRUE'));
     await reviewedRuntimeGrants(tx,schema);
@@ -323,14 +330,15 @@ if(invoked){
   let database: DatabaseAdapter|undefined;
   try{
     const [command,...args]=process.argv.slice(2);
-    if(!['check','probe','provision-runtime','grant-runtime','cleanup-fixtures'].includes(command)||args.some(arg=>arg!=='--apply'&&!arg.startsWith('--receipt=')))
-      throw new ConfigurationError('Usage: bun run db:admin check|probe|provision-runtime|grant-runtime|cleanup-fixtures [--receipt=PATH] [--apply]');
+    if(!['check','probe','provision-runtime','provision-neon-runtime','grant-runtime','cleanup-fixtures'].includes(command)||args.some(arg=>arg!=='--apply'&&!arg.startsWith('--receipt=')))
+      throw new ConfigurationError('Usage: bun run db:admin check|probe|provision-runtime|provision-neon-runtime|grant-runtime|cleanup-fixtures [--receipt=PATH] [--apply]');
     const url=process.env.DATABASE_URL_DIRECT;if(!url)throw new ConfigurationError('DATABASE_URL_DIRECT is required for owner administration');
     if(command!=='cleanup-fixtures'&&args.length)throw new ConfigurationError('Only cleanup-fixtures accepts receipt/apply options');
     database=createPostgresAdapter({url,schema:process.env.DOVETAIL_DATABASE_SCHEMA??'public'});
     const path=args.find(arg=>arg.startsWith('--receipt='))?.slice(10);
     const result=command==='check'?await checkDatabase(database):command==='probe'?await probeOwner(database,url):command==='provision-runtime'
       ?await provisionRuntime(database,process.env.DATABASE_RUNTIME_PASSWORD??'')
+      :command==='provision-neon-runtime'?await provisionRuntime(database,{provider:'neon'})
       :command==='grant-runtime'?await grantRuntime(database)
       :path?await cleanupFixtures(database,parseReceipt(JSON.parse(readFileSync(path,'utf8'))),url,args.includes('--apply'))
       :(()=>{throw new ConfigurationError('--receipt is required for fixture cleanup');})();

@@ -5,6 +5,7 @@ import { createVercelHandler, vercelClientIp } from '../../adapters/hosting/verc
 import { credentialGeneration, credentialBinding, matchesCredentialBinding } from '../../core/auth/it-credentials.ts';
 import { assertLocalDemoEnvironment } from '../../scripts/seed-demo.ts';
 import { itCredentials, secret } from '../helpers/phase5.ts';
+import { createFeedingTestKeys } from '../helpers/feeding.ts';
 import { memoryStorage } from '../helpers/phase4.ts';
 import { createModuleRegistry } from '../../core/modules/registry.ts';
 import type { ModuleRegistry } from '../../core/modules/registry.ts';
@@ -22,6 +23,21 @@ const env = { DATABASE_URL: 'postgres://unused.invalid/test', APP_ORIGIN: 'https
 // Only startup SELECT and close are used; no application request runs through these unit adapters.
 const policyRow = { installationId: '4ca43837-2498-4ca3-8a9c-29bd5f297bb3', mode: 'local', authorityEpoch: '1', managementAudience: 'local', siteRole: 'dovetail_runtime', headRole: null, gatewayProfile: null };
 function startupRows(query: string): object[] { return query.includes('overwatch_runtime_duty()') ? [{ duty: 'local' }] : [policyRow]; }
+test('the Vercel feeding profile starts with Postgres as its only external service', async (): Promise<void> => {
+    const database = {
+        execute: async (query: string) => query.includes('overwatch_runtime_duty()') ? [{ duty: 'site' }] : [{ ...policyRow, mode: 'headless', managementAudience: null }],
+        close: async () => {},
+    } as unknown as DatabaseAdapter;
+    const server = await createServer({
+        DATABASE_URL: env.DATABASE_URL, APP_ORIGIN: env.APP_ORIGIN, SESSION_SECRET: secret,
+        DOVETAIL_SITE_PROFILE: 'feeding', DOVETAIL_OVERWATCH_MODE: 'headless', ...createFeedingTestKeys(),
+    }, { host: 'vercel', dependencies: { database: () => database } });
+    try {
+        expect(server.feeding).toBe(true);
+        expect(server.registry.definitions().map(module => module.route)).toEqual(['/feeding']);
+        expect(server.storageOrigin).toBeUndefined();
+    } finally { await server.close(); }
+});
 test('credential generations and bindings fail closed while legacy generation one remains compatible', async () => {
     expect(credentialGeneration(undefined)).toBe('1');
     for (const bad of ['0', '01', '-1', '1.2', '9007199254740992'])
@@ -90,7 +106,7 @@ test('server startup accepts both hook forms without mutating shared configurati
 
 test('hosting validates canonical HTTPS origin and durable storage before creating a pool', async () => {
     let pools = 0;
-    for (const change of [{ APP_ORIGIN: '' }, { APP_ORIGIN: 'http://app.example' }, { APP_ORIGIN: 'https://app.example/path' }, { DOVETAIL_STORAGE_ADAPTER: 'local' }, { DEV_INSECURE_LOCALHOST: 'true' },
+    for (const change of [{ APP_ORIGIN: '' }, { APP_ORIGIN: 'http://app.example' }, { APP_ORIGIN: 'https://app.example/path' }, { DOVETAIL_STORAGE_ADAPTER: 'local' }, { DOVETAIL_STORAGE_ADAPTER: 'none' }, { DEV_INSECURE_LOCALHOST: 'true' },
         { DOVETAIL_OVERWATCH_MODE: 'headless' }, { DOVETAIL_OVERWATCH_MODE: 'wireless' }, { DOVETAIL_OVERWATCH_MODE: '' },
         { DOVETAIL_RUNTIME_DUTY: 'head' }, { DOVETAIL_INSTALLATION_ID: 'invalid' }])
         expect(await errorOf(createServer({ ...env, ...change }, { host: 'vercel', dependencies: { database: () => { pools++; throw Error('must not initialize'); } } }))).toBeInstanceOf(Error);

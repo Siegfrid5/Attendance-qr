@@ -19,11 +19,45 @@ bun run typecheck
 Start feature changes in `modules/feeding/`. Database definitions and migration history live
 in `db/schema/` and `db/migrations/`. Follow the private setup below to run a fresh local copy.
 To continue with existing records, use the same private database or restore a backup.
-Bring the installation's existing feeding keys and private storage when moving its data.
+Bring the installation's existing feeding keys when moving its data.
+
+## Neon and Vercel
+
+Select **Postgres database** in Neon. The feeding app stores participants, assignments and
+receipts in Postgres, renders QR-label PDFs on demand, and keeps pending offline receipts
+on the officer's phone. Both staff roles use the app's own login. Singapore matches the
+Vercel function region in this checkout.
+
+1. Install the Neon CLI and link the intended project and branch from the repo root.
+   On a fresh checkout run `neon init -y --org-id ORG_ID --project-id PROJECT_ID --branch production --services postgres`,
+   then `neon deploy`. The CLI writes its connection variables into ignored `.env.local`
+   (or an existing `.env`). The default role on a new project is the database owner.
+2. In the private owner settings below, use Neon's **unpooled** `DATABASE_URL_UNPOOLED`
+   as `DATABASE_URL_DIRECT`. For the pinned Postgres.js driver, keep the endpoint, role,
+   password and database and use `?sslmode=verify-full` as the URL query for **both**
+   owner and runtime. This verifies the server certificate and hostname. The
+   `channel_binding` parameter in Neon's libpq example is unsupported by this driver.
+3. Follow the owner setup below. After migrations use `provision-neon-runtime` for a
+   **new** role. It creates `dovetail_runtime` with a database-generated initial password
+   and the app's reviewed grants. Before first use, replace that one-time password through
+   the Neon console's **Reset password** action, or in PowerShell run
+   `neon roles reset-password dovetail_runtime --branch production | Out-Null`.
+   Select this role and **Pooled connection** in Neon's **Connect** dialog for the
+   runtime `DATABASE_URL`. Complete the headless cutover, first-admin bootstrap and
+   module synchronization before serving traffic.
+4. On Vercel, import the repository root. In the testing project's environment, enter
+   only the runtime settings below. Set `NODE_ENV=production` and `APP_ORIGIN` to the
+   stable HTTPS domain without a trailing slash. Omit `DEV_INSECURE_LOCALHOST`.
+   Keep the Neon CLI's owner env file on the setup machine. Deploy the app using the
+   checked-in Vercel build configuration. On both phones open that domain at `/feeding`.
+
+The Neon CLI deploys the database policy. Vercel serves the web app and its API.
+See [Neon pooling](https://neon.com/docs/connect/connection-pooling) and
+[database roles and passwords](https://neon.com/docs/manage/roles).
 
 ## Set up a private installation
 
-Use PostgreSQL 17 with separate owner and runtime logins. For disposable development,
+Use separate owner and runtime logins. For disposable development with PostgreSQL 17,
 `docker compose up -d --wait` starts the repository's test database at `127.0.0.1:5433`.
 The database name, owner login, and throwaway password are in
 [docker-compose.yml](../docker-compose.yml). For persistent development or deployment,
@@ -34,7 +68,7 @@ Create an ignored `.env.owner` file in the repo directory with these settings.
 | Setting | Value |
 | --- | --- |
 | `DATABASE_URL_DIRECT` | Direct connection URL for the database owner |
-| `DATABASE_RUNTIME_PASSWORD` | Private password with 24–256 printable ASCII characters and no spaces |
+| `DATABASE_RUNTIME_PASSWORD` | For standard Postgres provisioning, a private password with 24–256 printable ASCII characters and no spaces. Neon manages the serving password. |
 | `OVERWATCH_OWNER_SECRET` | Independent random 32-byte secret encoded as base64url |
 | `ADMIN_BOOTSTRAP_USERNAME` | First admin username you choose privately |
 | `ADMIN_BOOTSTRAP_PASSWORD` | First admin password you choose privately, at least 12 characters |
@@ -42,7 +76,13 @@ Create an ignored `.env.owner` file in the repo directory with these settings.
 ```sh
 bun --no-env-file --env-file=.env.owner run db:admin probe
 bun --no-env-file --env-file=.env.owner run db:migrate
-bun --no-env-file --env-file=.env.owner run db:admin provision-runtime
+```
+
+For a fresh Neon installation run the following command. For a fresh standard Postgres
+installation use `provision-runtime` in its place.
+
+```sh
+bun --no-env-file --env-file=.env.owner run db:admin provision-neon-runtime
 bun --no-env-file --env-file=.env.owner run db:admin check
 bun --no-env-file --env-file=.env.owner run overwatch inspect
 ```
@@ -67,7 +107,7 @@ Remove the first-admin inputs from `.env.owner` after it succeeds.
 See the [owner mode procedure](OVERWATCH-DEPLOYMENT.md#owner-preview-and-apply) for review
 and recovery details.
 
-Create an ignored `.env` file with these runtime settings.
+Create an ignored `.env.runtime` file with these runtime settings.
 
 | Setting | Value for local development |
 | --- | --- |
@@ -76,8 +116,6 @@ Create an ignored `.env` file with these runtime settings.
 | `APP_ORIGIN` | `http://localhost:3000` |
 | `NODE_ENV` | `development` |
 | `DEV_INSECURE_LOCALHOST` | `true` |
-| `DOVETAIL_STORAGE_ADAPTER` | `local` |
-| `DOVETAIL_STORAGE_ROOT` | Absolute path to a private directory, for example inside `.local/` |
 | `DOVETAIL_SITE_PROFILE` | `feeding` |
 | `DOVETAIL_OVERWATCH_MODE` | `headless` |
 | `DOVETAIL_RUNTIME_DUTY` | `site` |
@@ -97,13 +135,12 @@ Back up the queue key alongside the database. Replacing the queue or signing key
 synchronizing prepared phones and reconciling held receipts first.
 
 Keep owner credentials, bootstrap settings, and IT factors in the owner environment.
-For Vercel, configure private Supabase Storage and the exact HTTPS origin using the
-[hosting procedure](HOSTING.md).
+Keep the same signing and queue keys across releases of the same installation.
 
 ```sh
-bun run modules:sync
-bun run build
-bun run start
+bun --no-env-file --env-file=.env.runtime scripts/sync-modules.ts
+npm run build
+npm run start:feeding
 ```
 
 Open `http://localhost:3000` and sign in with the admin you created. Rebuild after editing

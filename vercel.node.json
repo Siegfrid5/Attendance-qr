@@ -5,7 +5,7 @@
   "buildCommand": "bun run build:vercel",
   "outputDirectory": "dist/vercel/static",
   "regions": [
-    "syd1"
+    "sin1"
   ],
   "functions": {
     "api/index.ts": {

@@ -7,6 +7,7 @@ import defaults from '../dovetail.config.ts';
 import { createPostgresAdapter } from '../adapters/database/postgres.adapter.ts';
 import { createSupabaseStorage } from '../adapters/storage/supabase.adapter.ts';
 import { createLocalStorage } from '../adapters/storage/local.adapter.ts';
+import { disabledStorage } from '../adapters/storage/disabled.adapter.ts';
 import { discoverModules } from '../core/lib/modules.ts';
 import { validateConfig, resolveLimits } from '../core/lib/validate.ts';
 import { ConfigurationError } from '../core/errors/index.ts';
@@ -82,7 +83,8 @@ export async function createServer(env: ServerEnvironment, options: ServerFactor
         config.session.development.insecureLocalhost = true;
     }
     validateConfig(config);
-    if (host === 'vercel' && config.adapters.storage !== 'supabase')
+    const databaseOnly = isFeeding && config.adapters.storage === 'none';
+    if (host === 'vercel' && !databaseOnly && config.adapters.storage !== 'supabase')
         throw new ConfigurationError('Vercel requires private Supabase Storage; local disk is not durable');
     const schema = env.DOVETAIL_DATABASE_SCHEMA ?? 'public';
     if (!/^[a-z][a-z0-9_]{0,62}$/.test(schema))
@@ -104,7 +106,14 @@ export async function createServer(env: ServerEnvironment, options: ServerFactor
         const registry = isFeeding ? feedingRegistry(discovered) : createModuleRegistry(discovered.definitions().filter(definition => definition.id !== 'feeding' && (itEnabled || definition.id !== 'it-dashboard')));
         const feeding = isFeeding ? await createFeedingKeys(env.FEEDING_SIGNING_KEY ?? '', env.FEEDING_QUEUE_KEY ?? '') : undefined;
         const secret = env.SESSION_SECRET ?? '', storageOptions = { kind: config.adapters.storage, env, origin, secret, maximumBytes: resolveLimits(config.limits).storage.maximumFileBytes ?? 10485760 };
-        const storage = deps.storage ? deps.storage(storageOptions) : config.adapters.storage === 'local' ? createLocalStorage({ root: env.DOVETAIL_STORAGE_ROOT ?? '', secret, origin, maximumBytes: storageOptions.maximumBytes }) : config.adapters.storage === 'supabase' ? createSupabaseStorage({ url: env.SUPABASE_URL ?? '', secretKey: env.SUPABASE_STORAGE_SECRET_KEY ?? '', bucket: env.SUPABASE_STORAGE_BUCKET ?? '' }) : (() => { throw new ConfigurationError('Storage adapter is not implemented'); })();
+        let storage: StorageAdapter;
+        if (databaseOnly) storage = disabledStorage;
+        else if (deps.storage) storage = deps.storage(storageOptions);
+        else if (config.adapters.storage === 'local')
+            storage = createLocalStorage({ root: env.DOVETAIL_STORAGE_ROOT ?? '', secret, origin, maximumBytes: storageOptions.maximumBytes });
+        else if (config.adapters.storage === 'supabase')
+            storage = createSupabaseStorage({ url: env.SUPABASE_URL ?? '', secretKey: env.SUPABASE_STORAGE_SECRET_KEY ?? '', bucket: env.SUPABASE_STORAGE_BUCKET ?? '' });
+        else throw new ConfigurationError('Storage adapter is not implemented');
         const appOptions: AppOptions = { database, config, registry, storage, sessionSecret: secret, it: itEnabled ? { loginSecret: env.IT_LOGIN_SECRET ?? '', totpSecret: env.IT_TOTP_SECRET ?? '', loginPath: env.IT_LOGIN_PATH ?? '', generation: env.IT_CREDENTIAL_GENERATION } : undefined, access, origin, mode, storageOrigin: config.adapters.storage === 'supabase' ? env.SUPABASE_URL : undefined };
         const app = createApp({ ...appOptions, feeding, moduleRoutes: moduleRoutes.filter(route => route.id !== 'feeding' || isFeeding) });
         let closed = false;

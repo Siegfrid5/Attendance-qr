@@ -31,3 +31,4 @@ playwright-report/
 # Reproducible deployment manifests and local provider state.
 .generated/
 .vercel/
+.neon

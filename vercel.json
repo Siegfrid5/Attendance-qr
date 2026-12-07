@@ -6,7 +6,7 @@
   "outputDirectory": "dist/vercel/static",
   "bunVersion": "1.x",
   "regions": [
-    "syd1"
+    "sin1"
   ],
   "functions": {
     "api/index.ts": {

@@ -8,13 +8,21 @@ import { feedingConfig } from '../../modules/feeding/profile.ts';
 import feeding from '../../modules/feeding/module.config.ts';
 import { feedingRoutes } from '../../modules/feeding/server/routes.ts';
 import { createFeedingKeys } from '../../modules/feeding/server/keys.ts';
-import { memoryStorage } from './phase4.ts';
+import { disabledStorage } from '../../adapters/storage/disabled.adapter.ts';
 import { phase5Config, secret } from './phase5.ts';
 
 export interface FeedingAdminFixture { username: string; password: string }
 
 export function createFeedingAdminFixture(): FeedingAdminFixture {
     return { username: 'feeding-admin-' + crypto.randomUUID().slice(0, 8), password: crypto.randomUUID() };
+}
+
+export function createFeedingTestKeys(): { FEEDING_SIGNING_KEY: string; FEEDING_QUEUE_KEY: string } {
+    const format = { format: 'pem', type: 'pkcs8' } as const;
+    return {
+        FEEDING_SIGNING_KEY: generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export(format).toString(),
+        FEEDING_QUEUE_KEY: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export(format).toString(),
+    };
 }
 
 export async function feedingFixture(owner: Database, feedingAdmin: FeedingAdminFixture) {
@@ -32,9 +40,8 @@ export async function feedingFixture(owner: Database, feedingAdmin: FeedingAdmin
     if (!first.apply) throw new Error('First admin was not bootstrapped');
     const registry = createModuleRegistry([feeding]);
     await registry.synchronize(owner);
-    const signing = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey;
-    const queue = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
-    const keys = await createFeedingKeys(signing.export({ format: 'pem', type: 'pkcs8' }).toString(), queue.export({ format: 'pem', type: 'pkcs8' }).toString());
+    const keyEnv = createFeedingTestKeys();
+    const keys = await createFeedingKeys(keyEnv.FEEDING_SIGNING_KEY, keyEnv.FEEDING_QUEUE_KEY);
     return { config, registry, feeding: keys, sessionSecret: secret, mode: 'development' as const,
-        storage: memoryStorage(1024).storage, moduleRoutes: [feedingRoutes], adminUid: first.uid };
+        storage: disabledStorage, moduleRoutes: [feedingRoutes], adminUid: first.uid };
 }

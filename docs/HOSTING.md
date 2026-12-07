@@ -29,7 +29,11 @@ through separate host tooling, never a function request. Never supply the owner 
 function. `DATABASE_URL` is the restricted runtime pooler URL with `prepare:false`.
 No fallback to owner credentials exists.
 
-Server-only variables: DATABASE_URL, DATABASE_POOL_SIZE, DOVETAIL_DATABASE_SCHEMA, SESSION_SECRET,
+The feeding profile uses Postgres for its records and generates label PDFs per request.
+Its default configuration starts on Vercel without an object-storage provider. Follow the
+[Neon setup](FEEDING-PROGRAM.md#neon-and-vercel) for its restricted connection and offline keys.
+
+The standard site's server-only settings include DATABASE_URL, DATABASE_POOL_SIZE, DOVETAIL_DATABASE_SCHEMA, SESSION_SECRET,
 APP_ORIGIN, IT_LOGIN_PATH, IT_LOGIN_SECRET, IT_TOTP_SECRET, IT_CREDENTIAL_GENERATION,
 SUPABASE_URL, SUPABASE_STORAGE_SECRET_KEY and SUPABASE_STORAGE_BUCKET. Select Supabase storage
 explicitly with DOVETAIL_STORAGE_ADAPTER=supabase. Vercel rejects private-disk storage. Use a
@@ -74,12 +78,12 @@ durable private storage and tested backups belong to the host's deployment setup
 ## Vercel configuration
 
 The root `api/index.ts` exports Web-standard `fetch` handling. The root configs share
-that entry point, explicit asset output, Sydney (syd1), and inclusion of the React shell plus the
+that entry point, explicit asset output, Singapore (`sin1`), and inclusion of the React shell plus the
 optional native Argon2 package and platform binaries. There is one function. Application API paths
 and the private IT login POST are preserved by the catch-all function rewrite. GET/HEAD registered
 module routes and the configured private IT page receive the shell. Unknown API paths reach Hono's
-JSON 404. Only Vite's /assets output is served as static files; source, configuration and the shell
-are not copied into the public static directory.
+JSON 404. The static directory contains Vite's /assets output and the feeding app's service worker,
+manifest, and icons. The function serves the HTML shell.
 
 - Default `vercel.json` sets `bunVersion:1.x`. Vercel currently manages that runtime's
   minor version; it cannot be assumed to equal local Bun 1.3.14. No local pin was upgraded.
@@ -95,8 +99,7 @@ are not copied into the public static directory.
   imports the real emitted file graph under both runtimes, in addition to source and bundled checks.
   `scripts/module-manifest.ts` validates trusted module files and emits explicit imports into
   ignored .generated/server-modules.ts. Rebuild after module changes. No database is involved.
-- Sydney is a verification example matching the current database, not a final production decision.
-  Choose the function region near the database and review latency/users/provider limits before launch.
+- Singapore matches the Neon phone-testing project. The historical Supabase rehearsals used Sydney.
 
 Current primary references, checked during Phase 6: [Bun runtime configuration](https://vercel.com/docs/project-configuration/vercel-json#bunversion),
 [Web function entry points](https://vercel.com/docs/functions/runtimes/node-js),
@@ -131,8 +134,9 @@ bucket. Arbitrary x-forwarded-for is ignored. The native Bun adapter still uses 
 forwarding headers. A custom reverse proxy must be reviewed separately; setting VERCEL manually is
 not proof of a trusted platform.
 
-Shell responses have production CSP, HSTS, no framing, nosniff, no-referrer and disabled camera,
-microphone and geolocation. Sensitive APIs retain private/no-store, cookie/CSRF/origin checks and
+Shell responses have production CSP, HSTS, no framing, nosniff and no-referrer. The feeding
+scanner at /feeding allows same-origin camera access. Microphone and geolocation are disabled.
+Sensitive APIs retain private/no-store, cookie/CSRF/origin checks and
 bounded bodies. Vite assets are immutable public files. Ordinary direct signed Storage
 uploads keep binary bodies out of functions and retain Storage limits/capability expiry.
 IT uses an authenticated same-origin file proxy with installation/audience/epoch/session
