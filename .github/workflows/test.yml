@@ -1,5 +1,5 @@
 # CI always requires real Postgres, even though local tests may skip that tier.
-name: Dovetail tests
+name: Attendance QR CI
 on: [push, pull_request]
 permissions:
   contents: read

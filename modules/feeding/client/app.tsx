@@ -153,5 +153,12 @@ export function FeedingApp(): ReactNode {
                     <button className="primary-action" disabled={busy}>{busy ? 'Please wait…' : 'Log in'}</button>
                 </form>
             </main>}
+        <footer className="developer-credit">
+            <span>Developed by <strong>Siegfrid Santiago</strong></span>
+            <span className="developer-contact">
+                <a href="mailto:siegfridsantiago@gmail.com">siegfridsantiago@gmail.com</a>
+                <a href="https://github.com/Siegfrid5" target="_blank" rel="noopener noreferrer">GitHub</a>
+            </span>
+        </footer>
     </>;
 }

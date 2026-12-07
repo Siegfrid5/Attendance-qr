@@ -32,10 +32,10 @@ These are owner-controlled configurations, not choices an IT session can change.
 1. Record the checked-out commit and existing changes. Read the website requirements and
    write a few observable acceptance examples. Resolve missing business rules with the owner;
    keep assumptions visible until they are confirmed.
-2. Follow [README's local setup](../README.md#run-locally), including separate runtime/owner
-   database access, private storage, explicit IT bootstrap and authenticator enrollment.
-   Confirm the starter runs before adding a feature. Initial schema provisioning and IT
-   bootstrap are explicit host operations.
+2. For Attendance QR, follow the [feeding app’s local setup](../README.md#run-locally).
+   For a standard chassis installation, follow [native development](HOSTING.md#native-development-and-production)
+   and [IT setup](IT-OPERATIONS.md) for private storage, IT bootstrap and authenticator
+   enrollment. Confirm the chosen site runs before adding a feature.
 3. Map the website's users, modules and records as described below. Decide which data is
    public, private to its creator, or limited to an organization, event or other business scope.
 4. Build one complete user journey through the database, service, HTTP route and UI. Include
