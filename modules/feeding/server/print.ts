@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { BarcodeFormat, EncodeHintType, QRCodeDecoderErrorCorrectionLevel, QRCodeWriter } from '@zxing/library';
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { grayscale, LineCapStyle, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import type { PDFFont } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { InputValidationError } from '../../../core/errors/index.ts';
@@ -66,6 +66,14 @@ export async function renderLabels(rows: Label[], kind: PrintKind, stock: PrintS
             const l = (stock.left + index % columns * (stock.width + stock.columnGap) + stock.seamInset) * mmToPoints + padding;
             const h = stock.height * mmToPoints;
             const top = page.getHeight() - (stock.top + Math.floor(index / columns) * (stock.height + stock.rowGap)) * mmToPoints;
+            if (kind === 'wristband' && index > 0) {
+                const cutY = top + stock.rowGap * mmToPoints / 2;
+                page.drawLine({
+                    start: { x: stock.left * mmToPoints, y: cutY },
+                    end: { x: (stock.left + stock.width) * mmToPoints, y: cutY },
+                    thickness: 0.85, color: grayscale(0.45), lineCap: LineCapStyle.Round, dashArray: [0, 4],
+                });
+            }
             const usableWidth = (stock.width - 2 * stock.seamInset) * mmToPoints - 2 * padding;
             const qrWidth = Math.min(h - 2 * padding, usableWidth * 0.52);
             const qr = new QRCodeWriter().encode(label.qrPayload, BarcodeFormat.QR_CODE, 1, 1, hint);

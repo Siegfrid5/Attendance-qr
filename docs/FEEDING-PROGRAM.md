@@ -155,7 +155,8 @@ reachable HTTPS origin.
    and reuse the same ID when reprinting or enrolling an existing participant.
 3. Under **Print labels**, the default A4 wristband sheet fits seven 190 × 37 mm bands,
    one participant per row. Each QR occupies a 33 mm square including its white border.
-   Adjust the dimensions to your stock and print at **Actual size (100%)**.
+   Adjust the dimensions to your stock, print at **Actual size (100%)**, and cut along
+   the dotted line centered between each pair of wristbands.
    Test an ordinary reader in airplane mode and wrap a printed
    band around a wrist before testing the officer scanner. Keep the printed code clear of
    the seam and keep a prepared PDF available for emergency reprints.

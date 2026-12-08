@@ -224,7 +224,7 @@ function Participants({ program }: { program: Program }): ReactNode {
                             onChange={event => setStocks(current => ({ ...current, [kind]: { ...current[kind], [key]: Number(event.target.value) } }))}/></label>)}
                     </div>
                 </details>
-                <p className="muted">{kind === 'wristband' && 'Wristbands print one participant per row. '}Measure your stock before printing at 100% scale.</p>
+                <p className="muted">{kind === 'wristband' && 'Wristbands print one participant per row. Cut along the dotted lines. '}Measure your stock before printing at 100% scale.</p>
                 <button onClick={print} disabled={task.busy || !selected.length || selected.length > 100}>Download PDF ({selected.length} selected)</button>
             </section>
         </div>
