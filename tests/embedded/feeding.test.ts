@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CompactEncrypt, importJWK } from 'jose';
+import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../../server/app.ts';
 import { createEmbeddedAdapter } from '../helpers/embedded.ts';
 import { createFeedingAdminFixture, feedingFixture } from '../helpers/feeding.ts';
@@ -61,9 +62,14 @@ test('feeding staff privacy, issued labels, replay, corrections, and revoked-dev
         expect(readPublicId(participant.qrPayload)).toBe(participant.publicId);
         expect((await peer.request(path + '/participants','POST',{ ...registration, name: 'Other name' })).status).toBe(409);
         for (const kind of ['card','wristband'] as const) {
-            const pdf = await peer.request(path + '/print','POST',{ kind, stock: sampleStock[kind], selected: [participant.enrollmentId, other.enrollmentId] });
+            // A card sheet fits two participants across. Even a client that still sends
+            // two columns for wristbands must get one participant per row.
+            const stock = { ...sampleStock[kind], columns: 2, rows: 1 };
+            const pdf = await peer.request(path + '/print','POST',{ kind, stock, selected: [participant.enrollmentId, other.enrollmentId] });
+            expect(pdf.status).toBe(200);
             expect(pdf.headers.get('content-type')).toBe('application/pdf');
-            expect((await pdf.text()).slice(0,5)).toBe('%PDF-');
+            const document = await PDFDocument.load(await pdf.arrayBuffer());
+            expect(document.getPageCount()).toBe(kind === 'wristband' ? 2 : 1);
         }
 
         const phone = await data<{ deviceId: string }>(await officer.request(FEEDING_API + '/devices','POST',{ label: 'Fixture phone', remember: true }));

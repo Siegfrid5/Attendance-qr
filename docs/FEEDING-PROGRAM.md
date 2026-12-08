@@ -153,8 +153,10 @@ reachable HTTPS origin.
    staff accounts in **Accounts** and assign named officers in **Program setup**.
 2. Register participants ahead of the event. Use the approved display name on the label
    and reuse the same ID when reprinting or enrolling an existing participant.
-3. Measure the card and band stock, set the corresponding dimensions under **Print labels**,
-   then print at actual size. Test an ordinary reader in airplane mode and wrap a printed
+3. Under **Print labels**, the default A4 wristband sheet fits seven 190 × 37 mm bands,
+   one participant per row. Each QR occupies a 33 mm square including its white border.
+   Adjust the dimensions to your stock and print at **Actual size (100%)**.
+   Test an ordinary reader in airplane mode and wrap a printed
    band around a wrist before testing the officer scanner. Keep the printed code clear of
    the seam and keep a prepared PDF available for emergency reprints.
 4. Assign each screen-locked phone to a named officer. Sign in online in the exact browser

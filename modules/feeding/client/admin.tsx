@@ -158,6 +158,7 @@ const stockFields: [keyof PrintStock, string][] = [
     ['left','Left margin (mm)'],['top','Top margin (mm)'],['columnGap','Column gap (mm)'],['rowGap','Row gap (mm)'],
     ['columns','Columns'],['rows','Rows'],['seamInset','Seam inset (mm)'],
 ];
+const wristbandFields = stockFields.filter(([key]) => key !== 'columns' && key !== 'columnGap');
 function Participants({ program }: { program: Program }): ReactNode {
     const task = useTask(), path = programApi(program);
     const [participants, setParticipants] = useState<Participant[]>([]), [selected, setSelected] = useState<string[]>([]);
@@ -218,12 +219,12 @@ function Participants({ program }: { program: Program }): ReactNode {
                 </select></label>
                 <details><summary>Adjust dimensions for your stock</summary>
                     <div className="field-grid">
-                        {stockFields.map(([key, label]) => <label key={key}>{label}<input type="number" min={0} max={1000}
+                        {(kind === 'wristband' ? wristbandFields : stockFields).map(([key, label]) => <label key={key}>{label}<input type="number" min={0} max={1000}
                             step={key === 'columns' || key === 'rows' ? '1' : '0.1'} value={stocks[kind][key]}
                             onChange={event => setStocks(current => ({ ...current, [kind]: { ...current[kind], [key]: Number(event.target.value) } }))}/></label>)}
                     </div>
                 </details>
-                <p className="muted">Measure your stock before printing at 100% scale.</p>
+                <p className="muted">{kind === 'wristband' && 'Wristbands print one participant per row. '}Measure your stock before printing at 100% scale.</p>
                 <button onClick={print} disabled={task.busy || !selected.length || selected.length > 100}>Download PDF ({selected.length} selected)</button>
             </section>
         </div>

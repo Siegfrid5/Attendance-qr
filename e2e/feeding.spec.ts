@@ -72,6 +72,14 @@ test('admins provision staff and print, then the officer restarts offline and sy
         const pendingDownload = secondAdmin.waitForEvent('download');
         await secondAdmin.getByRole('button',{name:'Download PDF (1 selected)'}).click();
         expect((await pendingDownload).suggestedFilename()).toBe('feeding-card.pdf');
+        await secondAdmin.getByLabel('Label format').selectOption('wristband');
+        await secondAdmin.getByText('Adjust dimensions for your stock', { exact: true }).click();
+        await expect(secondAdmin.getByLabel('Rows', { exact: true })).toHaveValue('7');
+        await expect(secondAdmin.getByLabel('Label height (mm)', { exact: true })).toHaveValue('37');
+        await expect(secondAdmin.getByLabel('Columns', { exact: true })).toHaveCount(0);
+        const wristbandDownload = secondAdmin.waitForEvent('download');
+        await secondAdmin.getByRole('button',{name:'Download PDF (1 selected)'}).click();
+        expect((await wristbandDownload).suggestedFilename()).toBe('feeding-wristband.pdf');
 
         const phone = await officerContext.newPage();
         await signIn(phone, site.origin, 'station-officer', shiftPassword);

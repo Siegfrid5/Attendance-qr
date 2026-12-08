@@ -4,11 +4,10 @@ import { BarcodeFormat, EncodeHintType, QRCodeDecoderErrorCorrectionLevel, QRCod
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import type { PDFFont } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { z } from '../../../core/lib/validate.ts';
 import { InputValidationError } from '../../../core/errors/index.ts';
-import { id, stockSchema } from './validation.ts';
+import { printSelectionSchema } from './validation.ts';
 import type { Label } from '../client/contracts.ts';
-import type { PrintKind, PrintStock } from '../client/print-stock.ts';
+import { columnsPerRow, type PrintKind, type PrintStock } from '../client/print-stock.ts';
 import { audit, authorizeFeeding, parse } from './access.ts';
 import type { FeedingRequest } from './access.ts';
 import { labels } from './programs.ts';
@@ -58,14 +57,15 @@ export async function renderLabels(rows: Label[], kind: PrintKind, stock: PrintS
     pdf.registerFontkit(fontkit);
     const fonts = await loadTypefaces(pdf, rows);
     const ids = await pdf.embedFont(StandardFonts.HelveticaBold);
-    const perPage = stock.columns * stock.rows;
+    const columns = columnsPerRow(kind, stock);
+    const perPage = columns * stock.rows;
     const padding = (kind === 'card' ? 3 : 2) * mmToPoints;
     for (let pageIndex = 0; pageIndex < rows.length; pageIndex += perPage) {
         const page = pdf.addPage([stock.sheetWidth * mmToPoints, stock.sheetHeight * mmToPoints]);
         rows.slice(pageIndex, pageIndex + perPage).forEach((label, index) => {
-            const l = (stock.left + index % stock.columns * (stock.width + stock.columnGap) + stock.seamInset) * mmToPoints + padding;
+            const l = (stock.left + index % columns * (stock.width + stock.columnGap) + stock.seamInset) * mmToPoints + padding;
             const h = stock.height * mmToPoints;
-            const top = page.getHeight() - (stock.top + Math.floor(index / stock.columns) * (stock.height + stock.rowGap)) * mmToPoints;
+            const top = page.getHeight() - (stock.top + Math.floor(index / columns) * (stock.height + stock.rowGap)) * mmToPoints;
             const usableWidth = (stock.width - 2 * stock.seamInset) * mmToPoints - 2 * padding;
             const qrWidth = Math.min(h - 2 * padding, usableWidth * 0.52);
             const qr = new QRCodeWriter().encode(label.qrPayload, BarcodeFormat.QR_CODE, 1, 1, hint);
@@ -113,10 +113,7 @@ function wrapName(text: string, width: number, fonts: Typeface[], size: number):
 }
 
 export async function printSelected(request: FeedingRequest, programId: string, input: unknown): Promise<{ bytes: Uint8Array; kind: PrintKind }> {
-    const { kind, stock, selected } = parse(z.strictObject({
-        kind: z.enum(['card','wristband']), stock: stockSchema,
-        selected: z.array(id).min(1).max(100).refine(values => new Set(values).size === values.length),
-    }), input);
+    const { kind, stock, selected } = parse(printSelectionSchema, input);
     return request.logger.transaction(async tx => {
         const actor = await authorizeFeeding(tx, request, 'view', 'admin');
         const rows = await labels(tx, programId, selected);

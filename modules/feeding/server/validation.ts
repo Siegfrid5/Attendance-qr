@@ -1,5 +1,6 @@
 import { z } from '../../../core/lib/validate.ts';
 import { MAX_PACKAGE_QUANTITY, PUBLIC_ID } from '../client/contracts.ts';
+import { columnsPerRow } from '../client/print-stock.ts';
 
 export const id = z.uuid();
 export const serviceDate = z.iso.date();
@@ -22,10 +23,17 @@ export const sealedEvent = z.strictObject({ id, ciphertext: z.string().min(1).ma
 
 const mm = z.number().finite().min(0).max(1000);
 const size = mm.min(10);
-export const stockSchema = z.strictObject({
+const stockSchema = z.strictObject({
     sheetWidth: size, sheetHeight: size, width: size, height: size,
     left: mm, top: mm, columnGap: mm, rowGap: mm,
     columns: z.number().int().min(1).max(12), rows: z.number().int().min(1).max(30), seamInset: mm,
-}).refine(s => s.left + s.columns * s.width + (s.columns - 1) * s.columnGap <= s.sheetWidth + 1e-6
-    && s.top + s.rows * s.height + (s.rows - 1) * s.rowGap <= s.sheetHeight + 1e-6
-    && s.width - 2 * s.seamInset >= 28);
+});
+export const printSelectionSchema = z.strictObject({
+    kind: z.enum(['card','wristband']), stock: stockSchema,
+    selected: z.array(id).min(1).max(100).refine(values => new Set(values).size === values.length),
+}).refine(({ kind, stock }) => {
+    const columns = columnsPerRow(kind, stock);
+    return stock.left + columns * stock.width + (columns - 1) * stock.columnGap <= stock.sheetWidth + 1e-6
+        && stock.top + stock.rows * stock.height + (stock.rows - 1) * stock.rowGap <= stock.sheetHeight + 1e-6
+        && stock.width - 2 * stock.seamInset >= 28;
+});
