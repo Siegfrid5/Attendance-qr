@@ -7,8 +7,8 @@ import fontkit from '@pdf-lib/fontkit';
 import { InputValidationError } from '../../../core/errors/index.ts';
 import { printSelectionSchema } from './validation.ts';
 import type { Label } from '../client/contracts.ts';
-import { columnsPerRow, type PrintKind, type PrintStock } from '../client/print-stock.ts';
-import { audit, authorizeFeeding, parse } from './access.ts';
+import { columnsPerRow, labelsPerPage, type PrintKind, type PrintStock } from '../client/print-stock.ts';
+import { audit, authorizeFeeding, parse, program } from './access.ts';
 import type { FeedingRequest } from './access.ts';
 import { labels } from './programs.ts';
 
@@ -58,7 +58,7 @@ export async function renderLabels(rows: Label[], kind: PrintKind, stock: PrintS
     const fonts = await loadTypefaces(pdf, rows);
     const ids = await pdf.embedFont(StandardFonts.HelveticaBold);
     const columns = columnsPerRow(kind, stock);
-    const perPage = columns * stock.rows;
+    const perPage = labelsPerPage(kind, stock);
     const padding = (kind === 'card' ? 3 : 2) * mmToPoints;
     for (let pageIndex = 0; pageIndex < rows.length; pageIndex += perPage) {
         const page = pdf.addPage([stock.sheetWidth * mmToPoints, stock.sheetHeight * mmToPoints]);
@@ -128,5 +128,18 @@ export async function printSelected(request: FeedingRequest, programId: string, 
         const bytes = await renderLabels(rows, kind, stock);
         await audit(tx, request, actor, 'labels_exported', programId);
         return { bytes, kind };
+    });
+}
+
+export async function acknowledgeLabelDownload(request: FeedingRequest, programId: string): Promise<{ downloaded: true }> {
+    return request.logger.transaction(async tx => {
+        const actor = await authorizeFeeding(tx, request, 'view', 'admin');
+        await program(tx, programId, true);
+        const [state] = await tx.execute<{ exported: boolean; downloaded: boolean }>(`SELECT
+            EXISTS(SELECT 1 FROM logs WHERE module='feeding' AND target_uid=$1 AND actor_uid=$2 AND action='labels_exported') AS exported,
+            EXISTS(SELECT 1 FROM logs WHERE module='feeding' AND target_uid=$1 AND action='labels_downloaded') AS downloaded`, [programId, actor.uid]);
+        if (!state.exported) throw new InputValidationError('Download a label PDF first');
+        if (!state.downloaded) await audit(tx, request, actor, 'labels_downloaded', programId);
+        return { downloaded: true };
     });
 }

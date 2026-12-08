@@ -1,4 +1,4 @@
-import type { Change, DeltaPage, EventInput, LedgerEvent, Meal, Participant, Preparation, SealedEvent, UploadOutcome } from './contracts.ts';
+import type { Change, DeltaPage, EventInput, FoodSuggestion, LedgerEvent, Meal, Participant, Preparation, ReviewEffect, SealedEvent, UploadOutcome } from './contracts.ts';
 
 export interface Workspace extends Preparation {
     snapshotId: string;
@@ -21,9 +21,10 @@ export interface Queued extends SealedEvent {
 }
 export interface LocalHistory {
     meals: Meal[];
+    foods: FoodSuggestion[];
     participants: Participant[];
     handovers: LedgerEvent[];
-    corrections: Map<string, number>;
+    corrections: Map<string, ReviewEffect>;
     local: LocalEvent[];
 }
 
@@ -127,6 +128,7 @@ export async function activateWorkspace(workspace: Workspace): Promise<void> {
             const rows: SnapshotRow[] = await result(snapshot.index('snapshotId').getAll(old.snapshotId));
             await Promise.all(rows.filter(row => row.value.kind === 'local')
                 .map(row => result(snapshot.put(rowFor(workspace.snapshotId, row.value)))));
+            if (old.program.endedAt) workspace = { ...workspace, program: old.program };
         }
         await result(meta.put(workspace, 'active'));
         const keys = await result(snapshot.getAllKeys()) as [string, string][];
@@ -140,19 +142,21 @@ export async function applyPage(workspace: Workspace, page: DeltaPage): Promise<
         if (stored?.snapshotId !== workspace.snapshotId || stored.cursor !== workspace.cursor) return false;
         const store = tx.objectStore('snapshot');
         await Promise.all(page.changes.map(item => result(store.put(rowFor(workspace.snapshotId, item)))));
-        await result(meta.put({ ...stored, cursor: page.next, lastSync: page.complete ? new Date().toISOString() : stored.lastSync }, 'active'));
+        const program = stored.program.endedAt ? stored.program : page.program;
+        await result(meta.put({ ...stored, program, cursor: page.next, lastSync: page.complete ? new Date().toISOString() : stored.lastSync }, 'active'));
         return true;
     });
 }
 
 export async function readHistory(workspace: Workspace): Promise<LocalHistory> {
     const rows: SnapshotRow[] = await transaction(['snapshot'], false, tx => result(tx.objectStore('snapshot').index('snapshotId').getAll(workspace.snapshotId)));
-    const history: LocalHistory = { meals: [], participants: [], handovers: [], corrections: new Map(), local: [] };
+    const history: LocalHistory = { meals: [], foods: [], participants: [], handovers: [], corrections: new Map(), local: [] };
     for (const { value } of rows) {
         if (value.kind === 'meal') history.meals.push(value.row);
+        if (value.kind === 'food' && value.row.active) history.foods.push(value.row);
         if (value.kind === 'participant') history.participants.push(value.row);
         if (value.kind === 'handover') history.handovers.push(value.row);
-        if (value.kind === 'review') history.corrections.set(value.eventId, value.quantity);
+        if (value.kind === 'review') history.corrections.set(value.eventId, value);
         if (value.kind === 'local') history.local.push(value.row);
     }
     history.meals.sort((a, b) => a.serviceDate.localeCompare(b.serviceDate) || a.name.localeCompare(b.name));
@@ -166,6 +170,7 @@ export async function saveLocal(workspace: Workspace, event: EventInput, ciphert
         const current = Date.now() + workspace.clockDifference;
         if (stored?.snapshotId !== workspace.snapshotId || current >= workspace.scope.expiresAt || current < stored.lastClock - 60_000)
             throw new Error('Preparation expired or the device clock changed. Connect to prepare again.');
+        if (stored.program.endedAt) throw new Error('This program has ended. You can still sync earlier work.');
         const queued: Queued = { id: event.id, ciphertext, officerUid: workspace.scope.officerUid, programId: workspace.program.id, kind: event.kind, savedAt: event.capturedAt };
         await result(tx.objectStore('outbox').add(queued));
         await result(tx.objectStore('snapshot').put(rowFor(workspace.snapshotId, { kind: 'local', row: { event, officer: workspace.officer, device: workspace.deviceLabel } })));

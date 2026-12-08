@@ -22,6 +22,8 @@ button:hover:not(:disabled) { background: var(--strong); }
 button:disabled { opacity: .52; cursor: default; }
 .secondary { background: white; color: var(--green); border-color: #a9beaf; }
 .secondary:hover:not(:disabled) { background: #eaf2e8; }
+button.danger { color: #842e24; background: #fff; border-color: #cf9a8c; }
+button.danger:hover:not(:disabled) { background: #fff0ed; }
 .compact { min-height: 36px; padding: .35rem .65rem; font-size: .875rem; margin-top: .3rem; }
 .primary-action { width: 100%; min-height: 52px; }
 input:not([type="checkbox"]), select {
@@ -65,20 +67,36 @@ code { overflow-wrap: anywhere; font-size: .875rem; }
 .admin-layout { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); max-width: 92rem; margin: 0 auto; }
 .sidebar { min-height: calc(100vh - 66px); padding: 1.45rem 1rem; border-right: 1px solid var(--line); }
 .sidebar nav { display: flex; flex-direction: column; gap: .3rem; margin-top: 1.4rem; }
+.sidebar nav:first-child { margin-top: 0; }
 .sidebar nav button { background: transparent; color: var(--green); text-align: left; width: 100%; }
 .sidebar nav button:hover, .sidebar nav button.selected { background: #dfebdd; }
 .admin-content { padding: clamp(1rem, 3vw, 2.15rem); min-width: 0; }
-.program-caption { margin-bottom: .8rem; font-size: .875rem; }
+.program-context strong { overflow-wrap: anywhere; }
+.program-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .65rem; }
+.task-list h3 { margin-bottom: .22rem; }
+.program-entry {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem 1rem;
+    width: 100%; padding: .9rem 1rem; text-align: left; color: inherit; background: #fff; border-color: var(--line);
+    overflow-wrap: anywhere;
+}
+.program-entry:hover:not(:disabled) { background: #e9f2e8; border-color: #a9beaf; }
+.program-entry strong { font-size: 1.05rem; }
+.program-entry small { margin-top: .2rem; font-weight: 400; }
+.program-dates { display: flex; flex-wrap: wrap; gap: .65rem 2rem; margin: 0; }
+.program-dates dt { font-size: .875rem; color: var(--muted); }
+.program-dates dd { margin: .2rem 0 0; font-weight: 650; }
+.report-counts dd { font-size: 1.85rem; line-height: 1.15; }
+.food-amounts li { display: flex; flex-wrap: wrap; gap: .25rem; justify-content: space-between; align-items: baseline; }
+.label-preview { font-weight: 650; }
 .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .8rem; }
 .two-columns { display: grid; grid-template-columns: repeat(2,minmax(0, 1fr)); gap: 1rem; }
-.button-row, .section-heading, .station-status { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.button-row, .section-heading { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
 .section-heading { justify-content: space-between; }
 .plain-list { margin: 0; list-style: none; padding: 0; }
 .plain-list li { border-top: 1px solid var(--line); padding: .55rem 0; line-height: 1.45; overflow-wrap: anywhere; }
 .plain-list li .muted:not(small), .plain-list li b { margin-inline-start: .4rem; }
 .roster-list { max-height: 25rem; overflow: auto; }
 .metric-panel { padding: 1.2rem; background: #e3efde; border: 1px solid #c8dac3; border-radius: .85rem; gap: .6rem; }
-.metric-panel > strong { font-size: 2.3rem; line-height: 1; }
 .notice { background: #e9f0e6; border: 1px solid #cbdcc6; border-radius: .55rem; padding: .65rem .78rem; overflow-wrap: anywhere; }
 .notice.error { background: #fff0ed; border-color: #e3b7ac; color: #7e3025; }
 .notice.warning { background: #fff4d9; border-color: #dac593; }
@@ -87,11 +105,19 @@ code { overflow-wrap: anywhere; font-size: .875rem; }
 .receipt { display: grid; gap: .35rem; background: #e7f0e4; padding: .72rem; border-radius: .5rem; }
 .pill { display: inline-block; border-radius: 999px; padding: .28rem .59rem; background: #e7f1e5; color: #20553f; font-weight: 640; font-size: .86rem; white-space: nowrap; }
 .pill.offline { background: #ffedc9; color: #62420e; }
-.pill.ready { background: #def0d9; }
+.pill.upcoming { background: #fff1d5; color: #694911; }
+.pill.finished { background: #ebefed; color: #465950; }
 .officer-layout { width: min(100%, 38rem); margin: 0 auto; padding: 1.35rem .9rem 3rem; }
 .station-header { display: flex; gap: .7rem; align-items: flex-start; justify-content: space-between; }
 .station-header p { color: var(--muted); margin-top: .38rem; }
 .scanner-panel video { width: 100%; aspect-ratio: 4 / 3; max-height: 60vh; object-fit: contain; background: #16231c; border-radius: .7rem; }
+.food-entry { margin: 0; padding: 0; min-width: 0; border: 0; }
+.food-entry legend { padding: 0; margin-bottom: .6rem; font-size: 1.1rem; font-weight: 700; }
+.food-lines li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.food-quantity { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.food-quantity input:not([type="checkbox"]) { width: 5rem; }
+.food-quantity button { padding-inline: .7rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .table-wrap { overflow: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 th, td { border-bottom: 1px solid var(--line); padding: .64rem .5rem; text-align: left; vertical-align: top; }
@@ -112,4 +138,16 @@ details .field-grid { margin-top: .65rem; }
     .brand img { width: 30px; height: 30px; }
     .session-label { gap: .3rem; }
     .header-action { padding-inline: .45rem; }
+}
+@media print {
+    body:has(.program-report) { background: #fff; color: #000; }
+    body:has(.program-report) :is(.site-header, .sidebar, .developer-credit),
+    .admin-content:has(.program-report) > :not(.program-detail),
+    .program-detail > :not(.program-report) { display: none; }
+    .admin-layout:has(.program-report), .program-report, .report-totals { display: block; }
+    .admin-content:has(.program-report) { padding: 0; }
+    .program-report :is(.panel, .metric-panel) { display: block; padding: 0; margin: 0 0 1.25rem; background: #fff; border: 0; }
+    .program-report :is(.program-dates, .plain-list, h2) { margin: .55rem 0; }
+    .program-report :is(header, li) { break-inside: avoid; }
+    .program-report h2 { break-after: avoid; }
 }

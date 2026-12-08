@@ -6,12 +6,17 @@ export const feedingPublicIds = pgSequence('feeding_public_ids');
 export const feedingPrograms = pgTable('feeding_programs', {
     id: text('id').primaryKey(), name: text('name').notNull(), timezone: text('timezone').notNull(),
     startsOn: date('starts_on').notNull(), endsOn: date('ends_on').notNull(),
+    endedAt: time('ended_at'),
     revision: bigint('revision', { mode: 'bigint' }).notNull().default(sql`0`),
 }, t => [check('feeding_program_dates', sql`${t.startsOn} <= ${t.endsOn}`)]);
 export const feedingMeals = pgTable('feeding_meals', {
     id: text('id').primaryKey(), programId: text('program_id').notNull().references(() => feedingPrograms.id),
     serviceDate: date('service_date').notNull(), name: text('name').notNull(),
 }, t => [uniqueIndex('feeding_meal_scope').on(t.programId, t.id), uniqueIndex('feeding_meal_name').on(t.programId, t.serviceDate, sql`lower(${t.name})`)]);
+export const feedingFoods = pgTable('feeding_foods', {
+    id: text('id').primaryKey(), programId: text('program_id').notNull().references(() => feedingPrograms.id),
+    name: text('name').notNull(), unit: text('unit').notNull(), active: boolean('active').notNull().default(true),
+}, t => [uniqueIndex('feeding_food_scope').on(t.programId, t.id), uniqueIndex('feeding_food_name').on(t.programId, sql`lower(${t.name})`, t.unit)]);
 export const feedingParticipants = pgTable('feeding_participants', {
     id: text('id').primaryKey(), publicId: text('public_id').notNull().unique(),
     name: text('name').notNull(), qrPayload: text('qr_payload').notNull(),
@@ -51,7 +56,7 @@ export const feedingAssignments = pgTable('feeding_assignments', {
 export const feedingEvents = pgTable('feeding_events', {
     id: text('id').primaryKey(), programId: text('program_id').notNull(), assignmentId: text('assignment_id').notNull(),
     mealId: text('meal_id').notNull(), enrollmentId: text('enrollment_id'), lookupId: text('lookup_id'),
-    kind: text('kind').notNull(), parentId: text('parent_id'), quantity: integer('quantity'),
+    kind: text('kind').notNull(), parentId: text('parent_id'), quantity: integer('quantity'), foods: jsonb('foods'),
     repeatAcknowledged: boolean('repeat_acknowledged').notNull().default(false),
     capturedAt: time('captured_at').notNull(), offsetMinutes: integer('offset_minutes').notNull(),
     receivedAt: time('received_at').notNull().default(sql`clock_timestamp()`),
@@ -65,16 +70,19 @@ export const feedingEvents = pgTable('feeding_events', {
     uniqueIndex('feeding_event_one_handover').on(t.parentId), uniqueIndex('feeding_event_scope').on(t.programId, t.id),
     index('feeding_event_history').on(t.programId, t.enrollmentId, t.capturedAt), index('feeding_event_meal_order').on(t.programId, t.mealId, t.capturedAt),
     check('feeding_event_offset', sql`${t.offsetMinutes} BETWEEN -840 AND 840`),
-    check('feeding_event_shape', sql`(${t.kind} = 'scan' AND ${t.parentId} IS NULL AND ${t.quantity} IS NULL) OR (${t.kind} = 'handover' AND ${t.parentId} IS NOT NULL AND ${t.enrollmentId} IS NOT NULL AND ${t.quantity} IS NOT NULL AND ${t.quantity} > 0)`),
+    check('feeding_event_shape', sql`(${t.kind} = 'scan' AND ${t.parentId} IS NULL AND ${t.quantity} IS NULL AND ${t.foods} IS NULL) OR (${t.kind} = 'handover' AND ${t.parentId} IS NOT NULL AND ${t.enrollmentId} IS NOT NULL AND ((${t.quantity} IS NOT NULL AND ${t.quantity} > 0 AND ${t.foods} IS NULL) OR (${t.quantity} IS NULL AND CASE WHEN jsonb_typeof(${t.foods}) = 'array' THEN jsonb_array_length(${t.foods}) BETWEEN 1 AND 12 ELSE false END)))`),
 ]);
 export const feedingReviews = pgTable('feeding_reviews', {
     id: text('id').primaryKey(), programId: text('program_id').notNull(), eventId: text('event_id').notNull(),
     reviewerUid: text('reviewer_uid').notNull().references(() => accounts.uid),
     decision: text('decision').notNull(), reason: text('reason').notNull(), quantity: integer('quantity'),
+    lineIndex: integer('line_index'), foodId: text('food_id'),
     reviewedAt: time('reviewed_at').notNull().default(sql`clock_timestamp()`),
 }, t => [foreignKey({ name: 'feeding_review_event', columns: [t.programId, t.eventId], foreignColumns: [feedingEvents.programId, feedingEvents.id] }),
+    foreignKey({ name: 'feeding_review_food', columns: [t.programId, t.foodId], foreignColumns: [feedingFoods.programId, feedingFoods.id] }),
     index('feeding_review_history').on(t.eventId, t.reviewedAt),
-    check('feeding_review_decision', sql`(${t.decision} IN ('keep','void') AND ${t.quantity} IS NULL) OR (${t.decision} = 'quantity' AND ${t.quantity} IS NOT NULL AND ${t.quantity} > 0)`)]);
+    check('feeding_review_line', sql`${t.lineIndex} BETWEEN 0 AND 11`),
+    check('feeding_review_decision', sql`(${t.decision} IN ('keep','void') AND ${t.quantity} IS NULL AND ${t.lineIndex} IS NULL AND ${t.foodId} IS NULL) OR (${t.decision} = 'quantity' AND ${t.quantity} IS NOT NULL AND ${t.quantity} > 0 AND ${t.foodId} IS NULL) OR (${t.decision} = 'match' AND ${t.quantity} IS NULL AND ${t.lineIndex} IS NOT NULL AND ${t.foodId} IS NOT NULL)`)]);
 export const feedingChanges = pgTable('feeding_changes', {
     programId: text('program_id').notNull().references(() => feedingPrograms.id),
     revision: bigint('revision', { mode: 'bigint' }).notNull(), payload: jsonb('payload').notNull(),

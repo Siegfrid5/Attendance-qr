@@ -2,7 +2,7 @@
 
 [![Attendance QR CI](https://github.com/Siegfrid5/Attendance-qr/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Siegfrid5/Attendance-qr/actions/workflows/test.yml)
 
-Attendance QR helps feeding-program staff keep track of who received a meal. An admin registers each participant and prints a reusable QR label. At the serving station, an officer scans the label, checks the participant’s meal history, and confirms how many packages they handed over. A prepared phone can record handovers offline and sync its receipts when it reconnects.
+Attendance QR helps feeding-program staff keep track of who received food. An admin registers participants and prints reusable QR labels. At the station, an officer checks the participant’s round history and records the foods, quantities, and units handed out. A prepared phone can save handouts offline and send its receipts when it reconnects.
 
 **[Open the live testing site](https://attendance-qr-testing.vercel.app/feeding)** · [Installation and operations guide](docs/FEEDING-PROGRAM.md)
 
@@ -12,16 +12,16 @@ Both roles sign in at `/feeding`. The account determines which workspace opens.
 
 | Role | Testing username | Workspace |
 | --- | --- | --- |
-| Admin | `feeding-admin` | Create programs and meals, manage staff, register participants, print labels, and review the distribution log. |
-| Officer | `phone-test-officer` | Prepare the assigned phone, scan a label or enter its printed ID, confirm a handover, and sync receipts. |
+| Admin | `feeding-admin` | Create programs and rounds, assign officers, register participants, print labels, and review or print program reports. |
+| Officer | `phone-test-officer` | Open the scanning station, scan a label or enter its ID, and record the foods given. |
 
-For access to the testing site, ask the maintainer for the password privately. On the original setup computer, the passwords are in `.local/feeding-first-admin.env` and `.local/feeding-test-officer.env`. For a new installation, bootstrap your own first admin and create named officers from **Accounts**. [First-admin setup](docs/FEEDING-PROGRAM.md#set-up-a-private-installation)
+For access to the testing site, ask the maintainer for the password privately. On the original setup computer, the passwords are in `.local/feeding-first-admin.env` and `.local/feeding-test-officer.env`. For a new installation, bootstrap your own first admin and create named officers from **Staff accounts**. [First-admin setup](docs/FEEDING-PROGRAM.md#set-up-a-private-installation)
 
 ## Test with two phones
 
-1. **Admin phone** — Open **Program setup**, create a program, schedule a meal, and assign the test officer. In **Participants**, register a test participant and use **Print labels** to get their QR code.
-2. **Officer phone** — Sign in while online, select the assigned program, and tap **Prepare offline**. When **Ready offline** appears, choose the meal and tap **New QR scan**. You can also enter the printed ID.
-3. **Record a handover** — Check the meal history and tap **Confirm food given** after handing over the packages. To test offline use, repeat with the prepared phone in airplane mode, then reconnect and tap **Sync now**. Check the receipt in the admin’s **Distribution log**.
+1. **Admin phone** — Create a program in **Program dashboard** and use its checklist to schedule a round, assign an officer, and register a participant. Download a wristband from the registration confirmation.
+2. **Officer phone** — Sign in online and tap **Scanning station mode**. Choose a round if several are scheduled for today. Tap **Scan card or wristband**, or enter the printed ID and tap **Find participant**.
+3. **Record a handout** — Enter the foods and quantities actually given. Repeat in airplane mode, reopen the station, and reconnect. Check that the receipts show **Sent**, then use **View report** to verify the program totals.
 
 ## Run locally
 

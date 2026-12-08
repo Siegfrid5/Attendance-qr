@@ -1,5 +1,5 @@
 import { z } from '../../../core/lib/validate.ts';
-import { MAX_PACKAGE_QUANTITY, PUBLIC_ID } from '../client/contracts.ts';
+import { foodUnits, MAX_FOOD_LINES, MAX_FOOD_NAME_LENGTH, MAX_PACKAGE_QUANTITY, PUBLIC_ID } from '../client/contracts.ts';
 import { columnsPerRow } from '../client/print-stock.ts';
 
 export const id = z.uuid();
@@ -7,11 +7,19 @@ export const serviceDate = z.iso.date();
 export const publicId = z.string().regex(PUBLIC_ID);
 export const name = z.string().trim().min(1).max(100).refine(value => value.isWellFormed() && !/[\u0000-\u001f\u007f]/u.test(value)).transform(value => value.normalize('NFC'));
 export const quantity = z.number().int().min(1).max(MAX_PACKAGE_QUANTITY);
+export const foodName = name.pipe(z.string().max(MAX_FOOD_NAME_LENGTH));
+export const foodUnit = z.enum(foodUnits);
+export const foodLineIndex = z.number().int().min(0).max(MAX_FOOD_LINES - 1);
 export const revision = z.string().regex(/^(0|[1-9][0-9]{0,18})$/).refine(value => BigInt(value) <= 9223372036854775807n);
 const eventBase = { id, mealId: id, capturedAt: z.iso.datetime(), offsetMinutes: z.number().int().min(-840).max(840) };
-const eventInput = z.discriminatedUnion('kind', [
+const handoverBase = { ...eventBase, kind: z.literal('handover'), enrollmentId: id, parentId: id };
+const foodLine = z.strictObject({ name: foodName, unit: foodUnit, quantity, foodId: id.nullable() });
+const foodLines = z.array(foodLine).min(1).max(MAX_FOOD_LINES).refine(lines =>
+    new Set(lines.map(line => line.name.toLocaleLowerCase('en') + '\u0000' + line.unit)).size === lines.length);
+const eventInput = z.union([
     z.strictObject({ ...eventBase, kind: z.literal('scan'), publicId: publicId.nullable(), enrollmentId: id.nullable() }),
-    z.strictObject({ ...eventBase, kind: z.literal('handover'), enrollmentId: id, parentId: id, quantity, repeatAcknowledged: z.boolean() }),
+    z.strictObject({ ...handoverBase, quantity, repeatAcknowledged: z.boolean() }),
+    z.strictObject({ ...handoverBase, foods: foodLines, repeatAcknowledged: z.boolean() }),
 ]);
 export const offlineGrant = z.strictObject({
     version: z.literal(1), installationId: id, deviceId: id, officerUid: z.string().min(1), programId: id,

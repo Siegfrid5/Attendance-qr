@@ -12,7 +12,7 @@ import { assertOrigin, singleCookie } from '../../../server/middleware/security.
 import { PAGE_SIZE } from '../client/contracts.ts';
 import type { Change, DeltaPage, DeviceStatus, OfflineGrant, Preparation } from '../client/contracts.ts';
 import { name, revision } from './validation.ts';
-import { audit, authorizeFeeding, parse, program } from './access.ts';
+import { audit, authorizeFeeding, parse, program, programDetails } from './access.ts';
 import type { FeedingRequest } from './access.ts';
 
 const REMEMBER_SECONDS = 7 * 24 * 60 * 60;
@@ -108,11 +108,12 @@ export async function prepare(request: FeedingRequest, programId: string, hash: 
         if (!device || device.revoked) throw new AuthorizationError('DENY_HIERARCHY');
         const [officer] = await tx.execute<{ id: string }>('SELECT id FROM feeding_officers WHERE program_id=$1 AND officer_uid=$2 AND active FOR SHARE', [programId, actor.uid]);
         if (!officer) throw new AuthorizationError('DENY_HIERARCHY');
-        const { revision: checkpoint, expiresAt, ...details } = await program(tx, programId);
+        const details = await program(tx, programId, true);
+        const { revision: checkpoint, expiresAt } = details;
         const [clock] = await tx.execute<{ serverTime: string; installationId: string }>(
             'SELECT clock_timestamp()::text AS "serverTime",installation_id AS "installationId" FROM overwatch_policy WHERE singleton=1');
         const serverTime = new Date(clock.serverTime).toISOString();
-        if (Date.parse(expiresAt) <= Date.parse(serverTime)) throw new InputValidationError('This program has ended. You can still sync earlier work.');
+        if (details.endedAt || Date.parse(expiresAt) <= Date.parse(serverTime)) throw new InputValidationError('This program has ended. You can still sync earlier work.');
         await bindSession(tx, context.sessionId!, device.id);
         const [assignment] = await tx.execute<{ id: string }>(
             'INSERT INTO feeding_assignments(id,program_id,officer_id,device_id) VALUES($1,$2,$3,$4) ON CONFLICT(officer_id,device_id) DO UPDATE SET last_contact=clock_timestamp() RETURNING id',
@@ -122,7 +123,7 @@ export async function prepare(request: FeedingRequest, programId: string, hash: 
             issuedAt: Date.parse(serverTime), expiresAt: Date.parse(expiresAt), actions: ['history', 'scan', 'handover'],
         };
         await audit(tx, request, actor, 'device_prepared', device.id);
-        return { program: details, serverTime, checkpoint, scope, deviceLabel: device.label };
+        return { program: programDetails(details), serverTime, checkpoint, scope, deviceLabel: device.label };
     });
     const keys = runtime.feeding!;
     return { ...data, grant: await keys.sign(data.scope), signingKey: keys.signingKey, queueKey: keys.queueKey };
@@ -134,7 +135,8 @@ export async function changes(request: FeedingRequest, programId: string, hash: 
     return request.runtime.database.transaction(async tx => {
         const actor = await authorizeFeeding(tx, request, 'view', 'member');
         await authorizedAssignment(tx, request, actor, programId, hash);
-        const current = (await program(tx, programId)).revision;
+        const details = await program(tx, programId);
+        const current = details.revision;
         const through = ceiling ?? current;
         if (BigInt(through) > BigInt(current) || BigInt(after) > BigInt(through))
             throw new InputValidationError('History checkpoint is unavailable. Prepare this phone again to refresh.');
@@ -142,7 +144,7 @@ export async function changes(request: FeedingRequest, programId: string, hash: 
             'SELECT revision::text,payload FROM feeding_changes WHERE program_id=$1 AND revision>$2 AND revision<=$3 ORDER BY feeding_changes.revision LIMIT $4',
             [programId, after, through, PAGE_SIZE]);
         const next = rows.at(-1)?.revision ?? after;
-        return { changes: rows.map(row => row.payload), next, through, complete: next === through };
+        return { program: programDetails(details), changes: rows.map(row => row.payload), next, through, complete: next === through };
     });
 }
 

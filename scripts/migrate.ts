@@ -8,7 +8,7 @@ import { ConfigurationError } from '../core/errors/index.ts';
 import { assertPrivateDefaults, catalogObjectsSql, catalogPrivilegesSql } from './database-privileges.ts';
 import type { CatalogObject, PrivilegeExposure } from './database-privileges.ts';
 export const migrationsFolder = fileURLToPath(new URL('../db/migrations/', import.meta.url));
-export const feedingMutableTables = Object.freeze(['feeding_programs','feeding_officers','feeding_devices','feeding_assignments','feeding_remembered']);
+export const feedingMutableTables = Object.freeze(['feeding_programs','feeding_officers','feeding_devices','feeding_assignments','feeding_remembered','feeding_foods']);
 export const feedingInsertOnlyTables = Object.freeze(['feeding_meals','feeding_participants','feeding_enrollments','feeding_device_sessions','feeding_events','feeding_reviews','feeding_changes']);
 // Explicit ownership boundary: extend this inventory whenever migrations add objects.
 export const dovetailObjects = Object.freeze({

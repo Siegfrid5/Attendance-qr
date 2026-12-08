@@ -34,16 +34,24 @@ export function audit(tx: LoggerTransaction, request: FeedingRequest, actor: Pol
     return tx.audit({ kind: 'module_mutation', module: 'feeding', actorRole: actor.role, ...request.context, action, targetUid, outcome: 'success' });
 }
 
-export interface ProgramRow extends Program { revision: string; expiresAt: string }
-const programColumns = 'id,name,timezone,starts_on::text AS "startsOn",ends_on::text AS "endsOn",revision::text,((ends_on + 1)::timestamp AT TIME ZONE timezone)::text AS "expiresAt"';
-export async function program(tx: SqlExecutor, programId: string, lock = false): Promise<ProgramRow> {
-    const [row] = await tx.execute<ProgramRow>('SELECT '+programColumns+' FROM feeding_programs WHERE id=$1'+(lock ? ' FOR UPDATE' : ''), [programId]);
+interface StoredProgram extends Omit<Program, 'endedAt'> { endedAt: Date | null }
+interface ProgramRow extends StoredProgram { revision: string; expiresAt: string }
+const programColumns = 'id,name,timezone,starts_on::text AS "startsOn",ends_on::text AS "endsOn",ended_at AS "endedAt"';
+
+export function programDetails({ id, name, timezone, startsOn, endsOn, endedAt }: StoredProgram): Program {
+    return { id, name, timezone, startsOn, endsOn, endedAt: endedAt?.toISOString() ?? null };
+}
+
+export async function program(tx: SqlExecutor, programId: string, lock: boolean | 'share' = false): Promise<ProgramRow> {
+    const mode = lock === 'share' ? ' FOR SHARE' : lock ? ' FOR UPDATE' : '';
+    const [row] = await tx.execute<ProgramRow>('SELECT '+programColumns+',revision::text,((ends_on + 1)::timestamp AT TIME ZONE timezone)::text AS "expiresAt" FROM feeding_programs WHERE id=$1'+mode, [programId]);
     if (!row) throw new PostNotFoundError('Program not found');
     return row;
 }
 
 export async function programs(tx: SqlExecutor, actor: PolicyActor): Promise<Program[]> {
-    return tx.execute<Program>('SELECT '+programColumns+' FROM feeding_programs p WHERE $1 OR EXISTS (SELECT 1 FROM feeding_officers o WHERE o.program_id=p.id AND o.officer_uid=$2 AND o.active) ORDER BY starts_on DESC,name,id', [actor.role === 'admin', actor.uid]);
+    const rows = await tx.execute<StoredProgram>('SELECT '+programColumns+' FROM feeding_programs p WHERE $1 OR EXISTS (SELECT 1 FROM feeding_officers o WHERE o.program_id=p.id AND o.officer_uid=$2 AND o.active) ORDER BY starts_on DESC,name,id', [actor.role === 'admin', actor.uid]);
+    return rows.map(programDetails);
 }
 
 export async function change(tx: SqlExecutor, programId: string, item: Change): Promise<void> {

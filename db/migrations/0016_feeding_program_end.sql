@@ -1,0 +1,1 @@
+ALTER TABLE "feeding_programs" ADD COLUMN "ended_at" timestamp with time zone;

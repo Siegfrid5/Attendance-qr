@@ -67,6 +67,7 @@ export async function preparePhone(actor: Staff, programId: string, label: strin
     for (;;) {
         const page = await delta(programId, workspace.cursor, data.checkpoint);
         await stagePage(workspace.snapshotId, page);
+        workspace.program = page.program;
         workspace.cursor = page.next;
         if (page.complete) break;
     }
@@ -81,6 +82,17 @@ export async function capture(workspace: Workspace, event: EventInput): Promise<
     const ciphertext = await new CompactEncrypt(new TextEncoder().encode(JSON.stringify({ grant: workspace.grant, event })))
         .setProtectedHeader({ alg: 'RSA-OAEP-256', enc: 'A256GCM' }).encrypt(encryptionKey);
     await saveLocal(workspace, event, ciphertext);
+}
+
+export async function refreshHistory(workspace: Workspace): Promise<void> {
+    let through: string | undefined;
+    for (;;) {
+        const current = await getWorkspace();
+        if (current?.snapshotId !== workspace.snapshotId) return;
+        const page = await delta(current.program.id, current.cursor, through);
+        if (!await applyPage(current, page) || page.complete) return;
+        through = page.through;
+    }
 }
 
 export async function syncOfficer(officerUid: string): Promise<void> {
@@ -98,17 +110,7 @@ export async function syncOfficer(officerUid: string): Promise<void> {
                 const acknowledgments = await api<UploadOutcome[]>(programPath(programId) + '/events', 'POST', batch.map(sealBody), undefined, AbortSignal.timeout(15000));
                 await recordAcknowledgments(batch, acknowledgments);
             }
-            if (workspace?.program.id === programId) {
-                let through: string | undefined;
-                for (;;) {
-                    const current = await getWorkspace();
-                    if (!current || current.snapshotId !== workspace.snapshotId) break;
-                    const page = await delta(programId, current.cursor, through);
-                    if (!await applyPage(current, page)) break;
-                    if (page.complete) break;
-                    through = page.through;
-                }
-            }
+            if (workspace?.program.id === programId) await refreshHistory(workspace);
             const pending = (await queueForOfficer(officerUid)).filter(entry => entry.programId === programId).length;
             await api(programPath(programId) + '/status', 'POST', { pending }, undefined, AbortSignal.timeout(10000));
         } catch (error) {

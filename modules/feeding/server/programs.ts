@@ -3,8 +3,9 @@ import { z } from '../../../core/lib/validate.ts';
 import type { SqlExecutor } from '../../../core/lib/db.ts';
 import { AccountConflictError, InputValidationError, PostNotFoundError } from '../../../core/errors/index.ts';
 import { id, name, publicId, serviceDate } from './validation.ts';
-import type { Label, Meal, Participant, Program } from '../client/contracts.ts';
-import { audit, authorizeFeeding, change, parse, program, programs } from './access.ts';
+import { programDate } from '../client/contracts.ts';
+import type { Label, Meal, Participant, Program, SetupStatus } from '../client/contracts.ts';
+import { audit, authorizeFeeding, change, parse, program, programDetails, programs } from './access.ts';
 import type { FeedingRequest } from './access.ts';
 
 const programInput = z.strictObject({ name, timezone: z.string().trim().min(1).max(100), startsOn: serviceDate, endsOn: serviceDate });
@@ -22,6 +23,25 @@ export async function listPrograms(request: FeedingRequest): Promise<Program[]> 
     return request.runtime.database.transaction(async tx => programs(tx, await authorizeFeeding(tx, request, 'view')));
 }
 
+export async function setupStatus(request: FeedingRequest, programId: string): Promise<SetupStatus> {
+    return request.runtime.database.transaction(async tx => {
+        await authorizeFeeding(tx, request, 'view', 'admin');
+        await program(tx, programId);
+        const [status] = await tx.execute<SetupStatus>(`SELECT
+            (SELECT count(*)::float8 FROM feeding_meals WHERE program_id=$1) AS rounds,
+            m.name AS "firstRound", m.service_date::text AS "firstDate",
+            (SELECT count(*)::float8 FROM feeding_officers o JOIN accounts a ON a.uid=o.officer_uid
+                WHERE o.program_id=$1 AND o.active AND a.role='member' AND a.status='active') AS officers,
+            (SELECT count(*)::float8 FROM feeding_enrollments WHERE program_id=$1) AS participants,
+            EXISTS(SELECT 1 FROM logs WHERE module='feeding' AND action='labels_exported' AND target_uid=$1) AS "labelsExported",
+            EXISTS(SELECT 1 FROM logs WHERE module='feeding' AND action='labels_downloaded' AND target_uid=$1) AS "labelsDownloaded",
+            (SELECT count(*)::float8 FROM feeding_foods WHERE program_id=$1 AND active) AS foods
+            FROM (VALUES (1)) AS source(dummy)
+            LEFT JOIN LATERAL (SELECT name, service_date FROM feeding_meals WHERE program_id=$1 ORDER BY service_date,name,id LIMIT 1) m ON true`, [programId]);
+        return status;
+    });
+}
+
 export async function createProgram(request: FeedingRequest, input: unknown): Promise<Program> {
     const data = parse(programInput, input);
     if (data.startsOn > data.endsOn || data.startsOn < '1900-01-01') throw new InputValidationError('Choose a valid date range');
@@ -31,10 +51,25 @@ export async function createProgram(request: FeedingRequest, input: unknown): Pr
         const actor = await authorizeFeeding(tx, request, 'create', 'admin');
         const [zone] = await tx.execute('SELECT name FROM pg_timezone_names WHERE name=$1', [data.timezone]);
         if (!zone) throw new InputValidationError('Enter an IANA timezone such as Asia/Manila');
-        const row = { id: crypto.randomUUID(), ...data };
+        const row = { id: crypto.randomUUID(), ...data, endedAt: null };
         await tx.execute('INSERT INTO feeding_programs(id,name,timezone,starts_on,ends_on) VALUES($1,$2,$3,$4,$5)', [row.id, row.name, row.timezone, row.startsOn, row.endsOn]);
         await audit(tx, request, actor, 'program_created', row.id);
         return row;
+    });
+}
+
+export async function endProgram(request: FeedingRequest, programId: string): Promise<Program> {
+    return request.logger.transaction(async tx => {
+        const actor = await authorizeFeeding(tx, request, 'update', 'admin');
+        const current = programDetails(await program(tx, programId, true));
+        if (current.endedAt) return current;
+        const [{ cutoff }] = await tx.execute<{ cutoff: Date }>("SELECT date_trunc('milliseconds', clock_timestamp()) AS cutoff");
+        const endsOn = programDate(cutoff, current.timezone);
+        if (endsOn < current.startsOn || endsOn > current.endsOn) throw new AccountConflictError('Only ongoing programs can be ended');
+        const endedAt = cutoff.toISOString();
+        await tx.execute('UPDATE feeding_programs SET ends_on=$2,ended_at=$3 WHERE id=$1', [programId, endsOn, endedAt]);
+        await audit(tx, request, actor, 'program_ended', programId);
+        return { ...current, endsOn, endedAt };
     });
 }
 
@@ -48,7 +83,7 @@ export async function createMeal(request: FeedingRequest, programId: string, inp
         const row = { id: crypto.randomUUID(), ...data };
         const [inserted] = await tx.execute('INSERT INTO feeding_meals(id,program_id,service_date,name) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',
             [row.id, programId, row.serviceDate, row.name]);
-        if (!inserted) throw new AccountConflictError('This meal is already scheduled for that service date');
+        if (!inserted) throw new AccountConflictError('This round is already scheduled for that service date');
         await change(tx, programId, { kind: 'meal', row });
         await audit(tx, request, actor, 'meal_scheduled', row.id);
         return row;
@@ -86,7 +121,7 @@ export async function assignOfficer(request: FeedingRequest, programId: string, 
 export async function listOfficers(request: FeedingRequest, programId: string): Promise<{ username: string; active: boolean }[]> {
     return request.runtime.database.transaction(async tx => {
         await authorizeFeeding(tx, request, 'view', 'admin');
-        return tx.execute('SELECT a.username,o.active FROM feeding_officers o JOIN accounts a ON a.uid=o.officer_uid WHERE o.program_id=$1 ORDER BY a.username', [programId]);
+        return tx.execute("SELECT a.username,o.active AND a.status='active' AND a.role='member' AS active FROM feeding_officers o JOIN accounts a ON a.uid=o.officer_uid WHERE o.program_id=$1 ORDER BY a.username", [programId]);
     });
 }
 

@@ -45,7 +45,7 @@ export function FeedingApp(): ReactNode {
             setConnected(false);
             setActor(eligible ? fromOffline(saved) : null);
             if (eligible) returnToWorkspace();
-            else setError('Connect to sign in or prepare this phone for offline use.');
+            else setError('Connect this phone to open the station.');
         }
         try {
             if (!navigator.onLine) { await showOffline(); return; }

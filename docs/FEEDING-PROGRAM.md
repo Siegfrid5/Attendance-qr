@@ -1,9 +1,9 @@
 # Feeding Program
 
-The app starts at **Login**. Admins create other admins and named officers, schedule meals,
-register participants, and download labels. The **Accounts** list contains only usernames.
-Officers prepare the browser on their assigned phone, then use **New QR scan** and
-**Confirm food given** at the station. Each printed identity works for every meal.
+The app starts at **Login**. Admins use the **Program dashboard** to schedule rounds,
+assign officers, register participants, and download labels. Officers use **Scanning station
+mode** to scan labels and record the foods they hand out. Each printed ID can be reused
+across rounds and programs.
 
 ## Continue development on another device
 
@@ -149,11 +149,15 @@ reachable HTTPS origin.
 
 ## Prepare the station
 
-1. In **Program setup**, enter the IANA timezone, service dates, and meal sessions. Create
-   staff accounts in **Accounts** and assign named officers in **Program setup**.
-2. Register participants ahead of the event. Use the approved display name on the label
-   and reuse the same ID when reprinting or enrolling an existing participant.
-3. Under **Print labels**, the default A4 wristband sheet fits seven 190 × 37 mm bands,
+1. Create a program from **Program dashboard** and use its checklist to schedule distribution
+   rounds, assign officers, and add common foods. If an officer needs an account, create it
+   from the assignment screen and then assign the new account to the program.
+2. Register participants ahead of the event. Use **New participant** for a new ID or
+   **Already has an ID** to enroll someone under the ID printed on their existing label.
+   Download a wristband from the registration confirmation or select several participants
+   under **Choose labels to download**. The checklist records PDF downloads. Print the
+   downloaded file at the station's printer.
+3. The default A4 wristband sheet fits seven 190 × 37 mm bands,
    one participant per row. Each QR occupies a 33 mm square including its white border.
    Adjust the dimensions to your stock, print at **Actual size (100%)**, and cut along
    the dotted line centered between each pair of wristbands.
@@ -161,23 +165,42 @@ reachable HTTPS origin.
    band around a wrist before testing the officer scanner. Keep the printed code clear of
    the seam and keep a prepared PDF available for emergency reprints.
 4. Assign each screen-locked phone to a named officer. Sign in online in the exact browser
-   or Home Screen app that will be used, prepare it, and wait for **Ready offline**.
-   Check camera, manual ID entry, and a full offline reopen. Reconnect during breaks.
+   or Home Screen app that will be used, then tap **Scanning station mode**. The station
+   opens the sole scheduled round for today automatically. When several are scheduled,
+   choose one and use **Change round** if needed. Check camera, manual ID entry, and a full
+   offline reopen. Reconnect during breaks.
 5. At close, use **Sync now** and resolve held receipts before clearing browser data.
    Use assigned participant groups when several stations operate offline. Each station sees
-   downloaded history plus locally saved handovers. Use one station when immediate shared
+   downloaded history plus locally saved handouts. Use one station when immediate shared
    history is essential and the venue lacks a reachable shared service.
+
+## Review and finish a program
+
+The admin's **Program dashboard** lists upcoming, ongoing, and finished programs. Open a
+program and select **View report** for the distribution log, unique people served, handouts,
+and food quantities by unit. Use **Print report** to print those totals and the program's
+service dates. Log filters affect the displayed receipts while the report covers the whole
+program. Package-only receipts appear as **Food unspecified**.
+
+Use **Unmatched food names** in the distribution log to find foods typed by officers. Review
+a receipt to match a name to a program suggestion or correct the quantity of a food line.
+The log retains the original wording, unit, quantity, and review history.
+
+To finish an ongoing program early, open **Manage program**, select **End program**, and confirm.
+The program finishes immediately and its last service date becomes the date of closure in
+the program's timezone. Phones that were offline can still sync receipts captured before
+the cutoff. When a phone syncs the closure, it stops offering new scans for that program.
 
 ## Trace a receipt in headless mode
 
-For a missing meal, open **Sync status** on the original phone. Record the receipt ID, device
-label, and displayed state. A pending receipt may exist only on that phone. Preserve its
-browser data, reconnect, and use **Sync now**. For a failed save, reconcile the station’s
-fallback record with the officer who made the handover.
+For a missing handout, open **View receipts** on the original phone. Record the receipt ID,
+device label, and displayed state. **Saved on this phone** means the receipt is stored locally.
+**Sent** means the server acknowledged it. Preserve the browser data, reconnect, and use
+**Sync now**. For a failed save, reconcile the station’s fallback record with the officer.
 
-In the dashboard, filter the **Distribution log** by receipt. Compare the original service
-date and time with the server receipt time. **Devices** shows the most recent reported
-pending count and when the phone sent it. To recover a held entry from a revoked device,
+Open the program in **Program dashboard** and filter the **Distribution log** by receipt.
+Compare the original service date and time with the server receipt time. **Devices** shows
+the most recent reported pending count and when the phone sent it. To recover a held entry from a revoked device,
 sign in as an admin on the original browser, select the program, and use **Preview recovery**.
 Review the listed entries and apply with a reason. The ledger records the original officer
 and device alongside the recovering admin.
@@ -190,16 +213,18 @@ credentials out of support messages.
 ## Verify and rehearse
 
 Use the repository’s disposable database, unit, embedded, browser, and hosting suites.
-The feeding browser test exercises both admin account creation and an offline restart in Chromium.
-Run the two-day field rehearsal with the intended phones, printer, and stock.
+The feeding browser test covers program setup, downloads, camera fallback, and an offline
+restart in Chromium. Run the field rehearsal with first-time admins and officers, the intended
+phones, and a printed wristband. Aim for four of five testers per role to finish without
+coaching. Ask every officer to explain when a handout is saved and how to tell it was sent.
 
 | Exercise | Expected result |
 | --- | --- |
 | Advance registration, reprint, and manual lookup | Duplicate names get distinct IDs, and an intentional reprint retains its issued identity |
-| Day 1, hand over and sync | One confirmed package and one person served |
-| Day 2, close and reopen in airplane mode | The officer can read Day 1 history and save a second handover locally |
-| Day 3, reconnect and replay twice | One program-wide person, one person per service day, two packages, and the original dates and actors |
-| Two offline stations serve the same meal | Both confirmations remain visible and a reviewed correction updates totals |
+| Scan a wristband and record rice and milk | One handout with both food lines, their quantities, and their units |
+| Enter the same printed ID and record an additional food in airplane mode | Earlier handout and time remain visible, and the second handout is saved locally |
+| Reopen offline, then reconnect | One program-wide person, two handouts, and each item's recorded quantity and unit |
+| Match a typed food and correct a quantity | The report reflects the review, and the original food lines and review reasons remain visible |
 | Device loss and restore rehearsal | Revocation prevents ordinary uploads, recovery preserves attribution, and replay reconciles pending work to the restored backup |
 
 Record the browser and OS builds, physical stock and scale, app build, receipt IDs, and

@@ -5,97 +5,126 @@ import { BarcodeFormat, EncodeHintType, QRCodeWriter } from '@zxing/library';
 test.use({ overwatchProfile: 'feeding' });
 
 async function signIn(page: Page, origin: string, username: string, password: string): Promise<void> {
-    await page.goto(origin);
+    await page.goto(origin + '/feeding');
     await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
     await page.getByLabel('Username', { exact: true }).fill(username);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(origin + '/feeding');
-}
-async function createStaff(page: Page, username: string, role: 'admin' | 'member', password: string): Promise<void> {
-    await page.getByRole('button', { name: 'Accounts', exact: true }).click();
-    await page.getByLabel('Username', { exact: true }).fill(username);
-    await page.getByRole('combobox', { name: 'Role', exact: true }).selectOption(role);
-    await page.getByLabel('Initial password').fill(password);
-    await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page.getByText(username, { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Initial password')).toHaveValue('');
-}
-async function lookup(page: Page, publicId: string): Promise<void> {
-    await page.getByRole('button', { name: 'New QR scan' }).click();
-    await page.getByLabel('Printed ID').fill(publicId);
-    await page.getByRole('button', { name: 'Look up ID' }).click();
-    await expect(page.getByRole('heading', { name: 'Meal history' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 }
 
-test('admins provision staff and print, then the officer restarts offline and syncs a serving', async ({ page, browser, site }) => {
-    test.setTimeout(70_000);
+async function openLunch(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Scanning station mode' }).click();
+    const scan = page.getByRole('button', { name: 'Scan card or wristband' });
+    await expect(scan).toBeDisabled();
+    await page.getByRole('combobox', { name: 'Distribution round' }).selectOption({ label: 'Lunch' });
+    await scan.click();
+}
+
+async function addSuggestedFood(page: Page, search: string, option: string): Promise<void> {
+    await page.getByRole('textbox', { name: 'Food given' }).fill(search);
+    await page.getByRole('button', { name: option, exact: true }).click();
+}
+
+test('staff set up a program and record itemized handouts on and offline', async ({ page, browser, site }) => {
+    test.setTimeout(90_000);
     const feedingAdmin = site.feedingAdmin;
     if (!feedingAdmin) throw new Error('Feeding browser fixture credentials are required');
-    const shiftPassword = crypto.randomUUID();
-    page.setDefaultTimeout(8000);
+    const password = crypto.randomUUID();
+    page.setDefaultTimeout(9000);
     expect((await page.request.get(site.origin + '/api/modules')).status()).toBe(401);
     expect((await page.request.get(site.origin + '/feeding')).headers()['permissions-policy']).toContain('camera=(self)');
     expect((await page.request.get(site.origin + '/feeding.webmanifest')).status()).toBe(200);
     expect((await page.request.get(site.origin + '/feeding-sw.js')).headers()['cache-control']).toBe('no-cache');
-    await signIn(page, site.origin, feedingAdmin.username, feedingAdmin.password);
-    await createStaff(page, 'shift-admin', 'admin', shiftPassword);
-    const adminContext = await browser.newContext();
-    const secondAdmin = await adminContext.newPage();
+
     const officerContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    adminContext.setDefaultTimeout(8000);
-    officerContext.setDefaultTimeout(8000);
+    officerContext.setDefaultTimeout(9000);
     try {
-        await signIn(secondAdmin, site.origin, 'shift-admin', shiftPassword);
-        await createStaff(secondAdmin, 'station-officer', 'member', shiftPassword);
-        const date = new Date(), today = date.toISOString().slice(0,10);
-        const tomorrow = new Date(date.getTime() + 86_400_000).toISOString().slice(0,10);
-        await secondAdmin.getByRole('button',{name:'Program setup',exact:true}).click();
-        await secondAdmin.getByLabel('Program name').fill('Pilot distribution');
-        await secondAdmin.getByLabel('Program timezone').fill('UTC');
-        await secondAdmin.getByLabel('First service date').fill(today);
-        await secondAdmin.getByLabel('Last service date').fill(tomorrow);
-        await secondAdmin.getByRole('button',{name:'Create program'}).click();
-        await expect(secondAdmin.getByRole('heading',{name:'Meal sessions'})).toBeVisible();
-        await secondAdmin.getByLabel('Meal name').fill('Lunch');
-        await secondAdmin.getByRole('button',{name:'Add meal'}).click();
-        await expect(secondAdmin.getByText('Meal scheduled.')).toBeVisible();
-        await secondAdmin.getByRole('combobox',{name:'Officer',exact:true}).selectOption('station-officer');
-        await secondAdmin.getByRole('button',{name:'Save officer access'}).click();
-        await expect(secondAdmin.getByText('Officer access updated.')).toBeVisible();
-        await secondAdmin.getByRole('button',{name:'Participants',exact:true}).click();
-        await secondAdmin.getByLabel('Approved label name').fill('María Santos');
-        await secondAdmin.getByRole('button',{name:'Register participant'}).click();
-        const issued = secondAdmin.locator('.receipt strong');
+        await signIn(page, site.origin, feedingAdmin.username, feedingAdmin.password);
+        await expect(page.getByRole('heading', { name: 'Program dashboard' })).toBeVisible();
+        const date = new Date(), today = date.toISOString().slice(0, 10);
+        const tomorrow = new Date(date.getTime() + 86_400_000).toISOString().slice(0, 10);
+        await page.getByRole('button', { name: 'New program' }).click();
+        await page.getByLabel('Program name').fill('Pilot distribution');
+        await page.getByLabel('Program timezone').fill('UTC');
+        await page.getByLabel('First service date').fill(today);
+        await page.getByLabel('Last service date').fill(tomorrow);
+        await page.getByRole('button', { name: 'Create program' }).click();
+        await expect(page.getByRole('heading', { name: 'Pilot distribution' })).toBeVisible();
+        await expect(page.getByText('No officers assigned', { exact: true })).toBeVisible();
+
+        const overview = page.getByRole('button', { name: 'Back to program', exact: true });
+        await page.getByRole('button', { name: 'Manage schedule' }).click();
+        for (const round of ['Lunch', 'Snack']) {
+            await page.getByLabel('Round name').fill(round);
+            await page.getByRole('button', { name: 'Add round' }).click();
+            await expect(page.getByText('Round scheduled.')).toBeVisible();
+        }
+        await overview.click();
+        await expect(page.getByText('2 rounds scheduled')).toBeVisible();
+        await page.getByRole('button', { name: 'Assign an officer' }).click();
+        await page.getByRole('button', { name: 'Create an officer account' }).click();
+        await page.getByLabel('Username', { exact: true }).fill('station-officer');
+        await page.getByLabel('Initial password').fill(password);
+        await page.getByRole('button', { name: 'Create officer and return to assignment' }).click();
+        await expect(page.getByRole('combobox', { name: 'Officer' })).toHaveValue('station-officer');
+        await page.getByRole('button', { name: 'Assign officer to this program' }).click();
+        await expect(page.getByText('station-officer assigned.')).toBeVisible();
+        await overview.click();
+
+        await page.getByRole('button', { name: 'Manage food suggestions' }).click();
+        for (const [name, unit] of [['Rice', 'pack'], ['Milk', 'bottle'], ['Bread roll', 'pack']]) {
+            await page.getByLabel('Food name').fill(name);
+            await page.getByRole('combobox', { name: 'Unit', exact: true }).selectOption(unit);
+            await page.getByRole('button', { name: 'Add food suggestion' }).click();
+            await expect(page.getByText(name + ' · ' + unit, { exact: true })).toBeVisible();
+        }
+        await overview.click();
+        await page.getByRole('button', { name: 'Manage participants' }).click();
+        await expect(page.getByText('Select at least one participant to download labels.')).toBeVisible();
+        await page.getByLabel('Name to print on the label').fill('María Santos');
+        await page.getByRole('button', { name: 'Register participant' }).click();
+        const issued = page.getByRole('region', { name: 'Registration complete' }).locator('strong');
         await expect(issued).toHaveText(/^FP-\d+$/);
         const publicId = (await issued.textContent())!;
-        const pendingDownload = secondAdmin.waitForEvent('download');
-        await secondAdmin.getByRole('button',{name:'Download PDF (1 selected)'}).click();
-        expect((await pendingDownload).suggestedFilename()).toBe('feeding-card.pdf');
-        await secondAdmin.getByLabel('Label format').selectOption('wristband');
-        await secondAdmin.getByText('Adjust dimensions for your stock', { exact: true }).click();
-        await expect(secondAdmin.getByLabel('Rows', { exact: true })).toHaveValue('7');
-        await expect(secondAdmin.getByLabel('Label height (mm)', { exact: true })).toHaveValue('37');
-        await expect(secondAdmin.getByLabel('Columns', { exact: true })).toHaveCount(0);
-        const wristbandDownload = secondAdmin.waitForEvent('download');
-        await secondAdmin.getByRole('button',{name:'Download PDF (1 selected)'}).click();
-        expect((await wristbandDownload).suggestedFilename()).toBe('feeding-wristband.pdf');
+        const single = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Download wristband (PDF)', exact: true }).click();
+        expect((await single).suggestedFilename()).toBe('feeding-wristband.pdf');
+        await page.getByRole('button', { name: 'Register another participant' }).click();
+        await page.getByLabel('Name to print on the label').fill('Ana Rivera');
+        await page.getByRole('button', { name: 'Register participant' }).click();
+        await expect(page.getByText('2 wristbands · 1 A4 page · 1 participant per row')).toBeVisible();
+        await page.getByText('Adjust dimensions for your stock', { exact: true }).click();
+        await expect(page.getByLabel('Rows', { exact: true })).toHaveValue('7');
+        await expect(page.getByLabel('Label height (mm)', { exact: true })).toHaveValue('37');
+        await expect(page.getByLabel('Columns', { exact: true })).toHaveCount(0);
+        const batch = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Download 2 wristbands (PDF)' }).click();
+        expect((await batch).suggestedFilename()).toBe('feeding-wristband.pdf');
+        await overview.click();
+        await expect(page.getByText('PDF downloaded', { exact: true })).toBeVisible();
 
         const phone = await officerContext.newPage();
-        await signIn(phone, site.origin, 'station-officer', shiftPassword);
+        await signIn(phone, site.origin, 'station-officer', password);
+        await phone.getByRole('button', { name: 'Open phone setup' }).click();
         await phone.getByLabel('Device label').fill('Lunch station phone');
-        await phone.getByRole('button',{name:'Prepare offline'}).click();
-        await expect(phone.getByText('Ready offline',{exact:true})).toBeVisible();
-        await phone.getByRole('button', { name: 'New QR scan' }).click();
-        await expect(phone.getByText('Camera unavailable. Enter the printed ID below.')).toBeVisible();
+        await openLunch(phone);
+        await expect(phone.getByText('Enter the ID printed on the card or wristband.')).toBeVisible();
         await phone.getByLabel('Printed ID').fill(publicId);
-        await phone.getByRole('button', { name: 'Look up ID' }).click();
-        await expect(phone.getByRole('heading', { name: 'Meal history' })).toBeVisible();
-        await phone.getByRole('button',{name:'Cancel handover'}).click();
-        await lookup(phone, publicId);
-        await phone.getByRole('button',{name:'Confirm food given'}).click();
-        await expect(phone.getByRole('heading',{name:'Saved on this phone'})).toBeVisible();
-        await expect(phone.getByText('0 pending',{exact:true})).toBeVisible();
+        await phone.getByRole('button', { name: 'Find participant' }).click();
+        await expect(phone.getByRole('heading', { name: 'María Santos' })).toBeVisible();
+        await expect(phone.getByRole('button', { name: 'Record handout', exact: true })).toBeDisabled();
+        await addSuggestedFood(phone, 'ric', 'Rice · pack');
+        await expect(phone.getByRole('button', { name: 'Record 1 pack of rice' })).toBeEnabled();
+        await phone.getByRole('button', { name: 'Add one pack of Rice' }).click();
+        await expect(phone.getByRole('button', { name: 'Record 2 packs of rice' })).toBeEnabled();
+        await phone.getByRole('button', { name: 'Add another food' }).click();
+        await phone.getByRole('textbox', { name: 'Food given' }).fill('mil');
+        await expect(phone.getByRole('button', { name: 'Record 2 packs of rice' })).toBeDisabled();
+        await phone.getByRole('button', { name: 'Milk · bottle', exact: true }).click();
+        await phone.getByRole('button', { name: 'Record handout (2 food types)' }).click();
+        await expect(phone.getByRole('heading', { name: 'Recorded for María Santos — 2 packs of rice and 1 bottle of milk.' })).toBeVisible();
+        await expect(phone.getByText('Sent', { exact: true })).toBeVisible();
 
         await officerContext.setOffline(true);
         await phone.close();
@@ -119,12 +148,17 @@ test('admins provision staff and print, then the officer restarts offline and sy
             };
         }, pixels);
         await reopened.goto(site.origin + '/feeding');
-        await expect(reopened.getByText('Ready offline',{exact:true})).toBeVisible();
-        await reopened.getByRole('button', { name: 'New QR scan' }).click();
-        await expect(reopened.getByRole('heading', { name: 'Meal history' })).toBeVisible();
-        await expect(reopened.getByText('Lunch · 1 package')).toBeVisible();
-        await expect(reopened.getByRole('button',{ name:'Confirm food given' })).toBeDisabled();
-        await reopened.getByRole('checkbox',{ name:/another actual serving/ }).check();
+        await openLunch(reopened);
+        await expect(reopened.getByRole('heading', { name: 'Earlier handouts this round' })).toBeVisible();
+        await expect(reopened.getByText('Rice · 2 packs, Milk · 1 bottle')).toBeVisible();
+        await reopened.getByRole('textbox', { name: 'Food given' }).fill('Bread');
+        await reopened.getByRole('button', { name: 'Use “Bread”' }).click();
+        await reopened.getByRole('combobox', { name: 'Unit', exact: true }).selectOption('piece');
+        await reopened.getByRole('button', { name: 'Add food', exact: true }).click();
+        await reopened.getByRole('spinbutton', { name: 'Quantity of Bread in pieces' }).fill('2');
+        const recordBread = reopened.getByRole('button', { name: 'Record 2 pieces of bread' });
+        await expect(recordBread).toBeDisabled();
+        await reopened.getByRole('checkbox', { name: 'Confirm this is an additional serving.' }).check();
         await reopened.evaluate(() => {
             const flags = window as Window & { failOutboxWrite?: boolean };
             flags.failOutboxWrite = true;
@@ -134,23 +168,77 @@ test('admins provision staff and print, then the officer restarts offline and sy
                 return add.call(this, value, key);
             };
         });
-        await reopened.getByRole('button',{name:'Confirm food given'}).click();
+        await recordBread.click();
         await expect(reopened.getByRole('alert')).toContainText('Could not save on this phone');
-        await expect(reopened.getByText('1 pending',{exact:true})).toBeVisible();
+        await expect(reopened.getByText('1 receipt waiting to send', { exact: true })).toBeVisible();
         await reopened.evaluate(() => { (window as Window & { failOutboxWrite?: boolean }).failOutboxWrite = false; });
-        await reopened.getByRole('button',{name:'Confirm food given'}).click();
-        await expect(reopened.getByText('2 pending',{exact:true})).toBeVisible();
+        await recordBread.click();
+        await expect(reopened.getByText('Saved on this phone. You can scan the next participant.')).toBeVisible();
+        await expect(reopened.getByText('2 receipts waiting to send', { exact: true })).toBeVisible();
         await reopened.reload();
-        await expect(reopened.getByText('2 pending',{exact:true})).toBeVisible();
+        await expect(reopened.getByText('2 receipts waiting to send', { exact: true })).toBeVisible();
         await officerContext.setOffline(false);
-        await expect(reopened.getByText('0 pending',{exact:true})).toBeVisible();
-        await secondAdmin.getByRole('button',{name:'Distribution log',exact:true}).click();
-        await expect(secondAdmin.getByText('Repeat serving to review')).toHaveCount(2);
-        await expect(secondAdmin.locator('tbody tr')).toHaveCount(5);
+        await expect(reopened.getByText('0 receipts waiting to send', { exact: true })).toBeVisible();
+
+        await page.getByRole('button', { name: 'View report' }).click();
+        const report = page.getByRole('region', { name: 'Program report' });
+        await expect(page.locator('tbody tr')).toHaveCount(4);
+        await expect(report.getByText('Unique people served').locator('..')).toHaveText('Unique people served1');
+        await expect(report.getByText('Handouts', { exact: true }).locator('..')).toHaveText('Handouts2');
+        await expect(report.getByText('2 pieces', { exact: true })).toBeVisible();
+        await page.getByRole('checkbox', { name: 'Unmatched food names' }).check();
+        await page.getByRole('button', { name: 'Filter log' }).click();
+        await expect(page.locator('tbody tr')).toHaveCount(1);
+        await page.getByRole('button', { name: 'Review', exact: true }).click();
+        await page.getByRole('combobox', { name: 'Decision' }).selectOption('match');
+        await page.getByRole('combobox', { name: 'Standard food' }).selectOption({ label: 'Bread roll · pack' });
+        await page.getByLabel('Reason', { exact: true }).fill('Matched to stock label');
+        await page.getByRole('button', { name: 'Save review' }).click();
+        await expect(report.getByText('Bread roll', { exact: true }).locator('..')).toHaveText('Bread roll2 pieces');
+        await expect(page.locator('tbody tr')).toHaveCount(0);
+
+        await overview.click();
+        await page.getByRole('button', { name: 'Manage program' }).click();
+        await page.getByRole('button', { name: 'End program', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'End Pilot distribution now?' })).toBeVisible();
+        await page.getByRole('button', { name: 'Keep program open' }).click();
+        await page.getByRole('button', { name: 'End program', exact: true }).click();
+        await page.getByRole('button', { name: 'End program now' }).click();
+        await page.getByRole('button', { name: 'View report' }).click();
+        await expect(report.getByText('Finished', { exact: true })).toBeVisible();
+        await expect(report.getByText(tomorrow, { exact: true })).toHaveCount(0);
+        await page.evaluate(() => { window.print = () => { document.body.dataset.reportPrinted = 'yes'; }; });
+        await page.getByRole('button', { name: 'Print report' }).click();
+        await expect(page.locator('body')).toHaveAttribute('data-report-printed', 'yes');
+        await page.emulateMedia({ media: 'print' });
+        await expect(report).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Distribution log' })).toBeHidden();
+        await page.emulateMedia({ media: 'screen' });
+
+        await reopened.getByRole('button', { name: 'Sync now' }).click();
+        await expect(reopened.getByText(/Program ended .* earlier receipts/)).toBeVisible();
+        await expect(reopened.getByRole('button', { name: 'Scanning station mode' })).toBeDisabled();
         await officerContext.setOffline(true);
         await reopened.clock.setSystemTime(new Date(date.getTime() + 3 * 86_400_000));
         await reopened.reload();
-        await expect(reopened.getByRole('heading',{name:'Login'})).toBeVisible();
-        await expect(reopened.getByText('Ready offline',{exact:true})).toHaveCount(0);
-    } finally { await officerContext.close(); await adminContext.close(); }
+        await expect(reopened.getByRole('heading', { name: 'Login' })).toBeVisible();
+
+        await page.getByRole('button', { name: 'Program dashboard', exact: true }).click();
+        await expect(page.getByRole('button', { name: /Pilot distribution/ })).toContainText('Finished');
+        await page.getByRole('button', { name: 'New program' }).click();
+        await page.getByLabel('Program name').fill('Next distribution');
+        await page.getByLabel('First service date').fill(tomorrow);
+        await page.getByLabel('Last service date').fill(tomorrow);
+        await page.getByRole('button', { name: 'Create program' }).click();
+        await page.getByRole('button', { name: 'Manage participants' }).click();
+        await page.getByRole('button', { name: 'Already has an ID' }).click();
+        await page.getByLabel('Printed participant ID').fill(publicId);
+        await page.getByRole('button', { name: 'Add to this program' }).click();
+        await expect(page.getByText('María Santos added to this program · ' + publicId)).toBeVisible();
+        await page.getByRole('button', { name: 'Staff accounts', exact: true }).click();
+        await page.getByRole('button', { name: 'Suspend station-officer', exact: true }).click();
+        await expect(page.getByText(/This signs them out and removes their access to every assigned program/)).toBeVisible();
+        await page.getByRole('button', { name: 'Suspend account', exact: true }).click();
+        await expect(page.getByText('Suspended', { exact: true })).toBeVisible();
+    } finally { await officerContext.close(); }
 });
